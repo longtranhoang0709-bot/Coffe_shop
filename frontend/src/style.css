@@ -1,3 +1,5 @@
+@import "leaflet/dist/leaflet.css";
+
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap");
 :root {
   font-family: "DM Sans", Arial, sans-serif;
@@ -3180,5 +3182,495 @@ button:disabled {
   .admin-detail-grid {
     grid-template-columns: 1fr;
     gap: 4px;
+  }
+}
+
+/* Module ban do giao hang - gioi han ban kinh quan cau hinh */
+.checkout-map-section {
+  margin: 18px 0 22px;
+}
+.checkout-map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 13px;
+}
+.checkout-map-actions .btn {
+  min-height: 39px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+.cs-delivery-map {
+  background: #faf9f6;
+  border: 1px solid #dedcd6;
+  border-radius: 6px;
+  padding: 14px;
+  margin: 14px 0;
+}
+.cs-delivery-map-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.cs-delivery-map-title strong {
+  display: block;
+  color: #1d1d1b;
+  font-size: 15px;
+}
+.cs-delivery-map-title small {
+  display: block;
+  margin-top: 4px;
+  color: #8b8376;
+  font-size: 12px;
+}
+.cs-map-location {
+  flex-shrink: 0;
+  padding: 9px 13px;
+  font-size: 11px;
+}
+.cs-map-canvas {
+  z-index: 0;
+  width: 100%;
+  height: 340px;
+  border: 1px solid #dedcd6;
+  background: #f0eee9;
+  border-radius: 4px;
+}
+.cs-map-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 14px;
+  font-size: 13px;
+  padding: 12px 0 4px;
+}
+.cs-map-ok {
+  color: #366e4c;
+  font-weight: 600;
+}
+.cs-map-warning {
+  color: #a14231;
+  font-weight: 600;
+}
+.cs-map-disclaimer {
+  margin: 10px 0 0;
+  color: #766f65;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.cs-delivery-map .leaflet-container {
+  font-family: inherit;
+}
+@media (max-width: 650px) {
+  .cs-map-canvas {
+    height: 280px;
+  }
+  .cs-delivery-map-title {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Module CMS - Quan ly hinh anh banner, chung style.css voi cac module khac */
+.siteimg-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin: 26px 0;
+}
+.siteimg-card {
+  background: white;
+  border: 1px solid var(--adm-line, #e6e3dc);
+  border-radius: 5px;
+  overflow: hidden;
+  min-width: 0;
+}
+.siteimg-thumb {
+  height: 235px;
+  position: relative;
+  background: #eeeae3;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.siteimg-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 12px;
+}
+.siteimg-badge {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  background: #f8f6f0ed;
+  color: #5c5145;
+  font-size: 10px;
+  letter-spacing: 0.07em;
+  font-weight: 700;
+  padding: 7px 10px;
+  border-radius: 3px;
+}
+.siteimg-details {
+  padding: 22px;
+  display: grid;
+  gap: 14px;
+}
+.siteimg-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+}
+.siteimg-row h2 {
+  font: 400 23px/1.2 var(--font-display);
+  margin: 0;
+}
+.siteimg-row span {
+  font-size: 11px;
+  color: #8f8375;
+}
+.siteimg-key {
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  color: #999084;
+  margin: 0;
+}
+.siteimg-file {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px dashed #a69c90;
+  background: #faf9f6;
+  min-height: 49px;
+  padding: 11px;
+  cursor: pointer;
+  color: #544c43;
+  font-size: 12px;
+  position: relative;
+}
+.siteimg-file span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.siteimg-file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.siteimg-file:focus-within {
+  outline: 2px solid #a38667;
+  outline-offset: 2px;
+}
+.siteimg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.siteimg-actions .admin-btn {
+  font-size: 11px;
+  padding: 9px 12px;
+}
+@media (max-width: 1100px) {
+  .siteimg-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 650px) {
+  .siteimg-thumb {
+    height: 205px;
+  }
+  .siteimg-details {
+    padding: 16px;
+  }
+  .siteimg-row h2 {
+    font-size: 20px;
+  }
+}
+
+/* ================================================================
+   COFFESHOP - ANH FULL BLEED (Trang chu / Danh muc / Tai khoan)
+   Sua 2026-12: Anh upload phu tron khung; khong can sua backend/API.
+   Giu tat ca CSS module truoc day trong mot file style.css.
+   ================================================================ */
+
+/* Banner trang chu: full width image, only navigation buttons above it */
+.hero.hero-fullbleed {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  min-height: 440px;
+  height: clamp(440px, 51vw, 710px);
+  overflow: hidden;
+  background: #24211d;
+}
+.hero-fullbleed > .hero-cover-photo,
+.story-fullbleed > .story-cover-photo {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  object-position: center center;
+  z-index: 0;
+}
+.hero-cover-shade,
+.story-cover-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    0deg,
+    rgba(19, 17, 14, 0.61) 0%,
+    rgba(19, 17, 14, 0.18) 25%,
+    transparent 62%
+  );
+}
+.hero-cover-actions {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding-top: 60px;
+  padding-bottom: clamp(28px, 4.2vw, 62px);
+}
+.hero-cover-btn {
+  min-height: 48px;
+  padding: 12px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.93);
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.075em;
+  line-height: 1.4;
+  transition:
+    background-color 0.22s ease,
+    color 0.22s ease,
+    border-color 0.22s ease;
+}
+.hero-cover-btn-primary {
+  background: #f8f5ee;
+  color: #1d1d1b;
+}
+.hero-cover-btn-primary:hover {
+  background: #d9c8b4;
+  border-color: #d9c8b4;
+  color: #1d1d1b;
+}
+.hero-cover-btn-secondary {
+  background: rgba(17, 17, 17, 0.18);
+  color: #fff;
+  backdrop-filter: blur(5px);
+}
+.hero-cover-btn-secondary:hover {
+  background: #f8f5ee;
+  color: #1d1d1b;
+}
+.hero-cover-btn:focus-visible,
+.category-tile:focus-visible {
+  outline: 3px solid #d7bb94;
+  outline-offset: 4px;
+}
+
+/* Danh muc: anh phu kin moi the; ten + mui ten de tren anh */
+.category-tile {
+  min-height: 315px;
+  padding: 25px;
+  background: #e2ded6;
+  isolation: isolate;
+  color: #fff;
+}
+.category-tile:nth-child(2),
+.category-tile:nth-child(3) {
+  background: #e2ded6;
+}
+.category-tile > img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  right: auto;
+  top: auto;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: center;
+  opacity: 1;
+  z-index: 0;
+  transition: transform 0.45s ease;
+}
+.category-tile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.72) 0%,
+    rgba(0, 0, 0, 0.27) 45%,
+    rgba(0, 0, 0, 0.03) 80%
+  );
+}
+.category-tile:hover > img {
+  transform: scale(1.035);
+}
+.category-tile .tile-copy,
+.category-tile .tile-arrow {
+  z-index: 2;
+}
+.category-tile .tile-copy span,
+.category-tile .tile-copy h3,
+.category-tile .tile-arrow {
+  color: #fff;
+}
+.category-tile .tile-copy h3 {
+  max-width: 250px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+.category-tile .tile-arrow {
+  right: 24px;
+  bottom: 27px;
+}
+
+/* Anh gioi thieu ca phe: chi mot banner anh ngang, copy va CTA tren nen anh */
+.story-section.story-fullbleed {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  min-height: 420px;
+  height: clamp(420px, 40vw, 580px);
+  background: #342c22;
+  overflow: hidden;
+}
+.story-fullbleed > .story-cover-shade {
+  background: linear-gradient(
+    90deg,
+    rgba(18, 16, 13, 0.68) 0%,
+    rgba(18, 16, 13, 0.36) 45%,
+    transparent 87%
+  );
+}
+.story-fullbleed .story-cover-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding-top: 70px;
+  padding-bottom: clamp(35px, 5vw, 75px);
+}
+.story-cover-content .eyebrow {
+  color: #f8efe4;
+}
+.story-cover-content h2 {
+  font: 400 clamp(40px, 6vw, 82px)/1.1 var(--font-display);
+  letter-spacing: -0.06em;
+  color: #fff;
+  margin: 18px 0 28px;
+}
+.story-cover-content h2 em {
+  color: #f2d0a9;
+}
+
+/* Dang nhap & dang ky: anh phu het cot ben trai, khong con vien trong */
+.auth-wrap .auth-art {
+  display: block;
+  position: relative;
+  min-height: 650px;
+  overflow: hidden;
+  padding: 0;
+  background: #e6e1d8;
+}
+.auth-wrap .auth-art > img {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 100%;
+  max-width: none;
+  min-height: 100%;
+  max-height: none;
+  object-fit: cover;
+  object-position: center;
+}
+
+/* Admin preview trung thuc hon voi trang web: cung la object-fit cover */
+.siteimg-thumb img {
+  object-fit: cover;
+  padding: 0;
+}
+
+@media (max-width: 900px) {
+  .hero.hero-fullbleed {
+    height: clamp(420px, 64vw, 560px);
+  }
+  .category-tile {
+    min-height: 260px;
+  }
+  .story-section.story-fullbleed {
+    height: 440px;
+  }
+}
+@media (max-width: 760px) {
+  .hero.hero-fullbleed {
+    min-height: 380px;
+    height: 68vh;
+    max-height: 560px;
+  }
+  .hero-cover-actions {
+    padding-bottom: 25px;
+  }
+  .hero-cover-btn {
+    min-height: 44px;
+    font-size: 10px;
+    padding: 12px 15px;
+  }
+  .category-tile {
+    min-height: 235px;
+  }
+  .story-section.story-fullbleed {
+    min-height: 350px;
+    height: 430px;
+  }
+  .story-cover-content h2 {
+    font-size: clamp(39px, 9vw, 57px);
+  }
+  /* Tren mobile, giu form la uu tien; khong an mot anh rong phia tren */
+  .auth-wrap .auth-art {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  .hero-cover-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .hero-cover-btn {
+    width: 100%;
+  }
+  .story-cover-content .hero-cover-btn {
+    width: auto;
+    max-width: 100%;
+    text-align: center;
   }
 }

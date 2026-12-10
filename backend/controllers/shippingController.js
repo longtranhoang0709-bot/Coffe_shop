@@ -1,5 +1,7 @@
 "use strict";
 const model = require("../models/shippingModel");
+const area = require("../config/deliveryArea");
+const geocode = require("../services/geocodeService");
 function fail(s, m) {
   return Object.assign(new Error(m), { statusCode: s });
 }
@@ -101,4 +103,22 @@ async function update(req, res, next) {
     return handle(e, res, next);
   }
 }
-module.exports = { publicList, adminList, create, update };
+function mapConfig(req, res) {
+  return res.json(area.publicConfig());
+}
+async function lookupAddress(req, res, next) {
+  try {
+    const results = await geocode.search(req.query.q);
+    return res.json({ results });
+  } catch (e) {
+    return handle(e, res, next);
+  }
+}
+module.exports = {
+  publicList,
+  adminList,
+  create,
+  update,
+  mapConfig,
+  lookupAddress,
+};

@@ -1,8 +1,11 @@
 <script setup>
-import { reactive, ref } from "vue";
+import { onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { ArrowRight, Eye, EyeOff } from "lucide-vue-next";
 import { useAuthStore } from "../stores/auth";
+import { useSiteImagesStore } from "../stores/siteImages";
+const siteImages = useSiteImagesStore();
+onMounted(() => siteImages.load());
 const form = reactive({
     ho_ten: "",
     email: "",
@@ -40,8 +43,10 @@ async function submit() {
 <template>
   <div class="auth-wrap">
     <div class="auth-art">
-      <img src="/images/pack.svg" alt="Cà phê hạt nguyên chất" />
-      <p>Make a little room for your new ritual.</p>
+      <img
+        :src="siteImages.imageFor('DANG_KY_ANH')"
+        :alt="siteImages.altFor('DANG_KY_ANH')"
+      />
     </div>
     <div class="auth-form-panel">
       <div class="auth-box">

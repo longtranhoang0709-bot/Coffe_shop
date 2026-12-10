@@ -14,8 +14,12 @@ import {
 } from "lucide-vue-next";
 import { useAuthStore } from "../stores/auth";
 import { useCartStore } from "../stores/cart";
-import { listAddresses } from "../api/user";
-import { listDeliveryZones } from "../api/shipping";
+import { listAddresses, editAddress } from "../api/user";
+import {
+  listDeliveryZones,
+  getDeliveryMapConfig,
+  findAddressOnMap,
+} from "../api/shipping";
 import { previewOrder, createOrder } from "../api/order";
 import {
   startVnpayPayment,
@@ -25,6 +29,7 @@ import {
 } from "../api/payment";
 import { errorText } from "../api/axios";
 import { formatVND } from "../format";
+import DeliveryMap from "../components/DeliveryMap.vue";
 
 const router = useRouter();
 const auth = useAuthStore();
@@ -35,6 +40,13 @@ const zonesError = ref("");
 const busy = ref(false);
 const quoting = ref(false);
 const zones = ref([]);
+const mapConfig = ref({ configured: false });
+const selectedPoint = ref(null);
+const geocoding = ref(false);
+const savingPin = ref(false);
+const mapMessage = ref("");
+const manualCity = ref("TP Ho Chi Minh");
+const manualWard = ref("");
 const addresses = ref([]);
 const quote = ref(null);
 const method = ref("GIAO_TAN_NOI");
@@ -63,18 +75,76 @@ const selectedAddress = computed(
       (a) => String(a.ma_dia_chi) === selectedAddressId.value,
     ) || null,
 );
+function normalize(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+function cityKey(value) {
+  const v = normalize(value);
+  return /^(tp hcm|tphcm|hcm|sai gon|saigon|ho chi minh|ho chi minh city|tp ho chi minh|thanh pho ho chi minh)$/.test(
+    v,
+  )
+    ? "ho chi minh"
+    : v;
+}
+function wardKey(value) {
+  return normalize(value)
+    .replace(/^(phuong|xa|thi tran)\s+/, "")
+    .replace(/\s+quan\s+\d+$/, "");
+}
+function mapDistanceKm() {
+  const from = mapConfig.value?.shop,
+    to = selectedPoint.value;
+  if (!mapConfig.value?.configured || !from || !to) return null;
+  const rad = (x) => (x * Math.PI) / 180;
+  const a =
+    Math.sin(rad(to.lat - from.lat) / 2) ** 2 +
+    Math.cos(rad(from.lat)) *
+      Math.cos(rad(to.lat)) *
+      Math.sin(rad(to.lng - from.lng) / 2) ** 2;
+  return 6371.0088 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+const mapInsideRadius = computed(() => {
+  const dist = mapDistanceKm();
+  return dist !== null && dist <= Number(mapConfig.value?.radius_km);
+});
+const addressCity = computed(() =>
+  addressMode.value === "saved"
+    ? selectedAddress.value?.tinh_thanh
+    : manualCity.value,
+);
+const addressWard = computed(() =>
+  addressMode.value === "saved"
+    ? selectedAddress.value?.phuong_xa
+    : manualWard.value,
+);
 const compatibleZones = computed(() =>
   zones.value.filter((zone) => {
     if (containsDrink.value && !Boolean(zone.cho_giao_do_uong)) return false;
     if (containsPacked.value && !Boolean(zone.cho_giao_dong_goi)) return false;
-    if (addressMode.value === "saved" && selectedAddress.value) {
-      return (
-        normalize(zone.tinh_thanh) ===
-          normalize(selectedAddress.value.tinh_thanh) &&
-        normalize(zone.phuong_xa) === normalize(selectedAddress.value.phuong_xa)
-      );
-    }
-    return true;
+    if (
+      addressCity.value &&
+      cityKey(zone.tinh_thanh) !== cityKey(addressCity.value)
+    )
+      return false;
+    // Zone phuong_xa='*' can ghim trong ban kinh, Backend van kiem tra lai.
+    if (String(zone.phuong_xa).trim() === "*") return mapInsideRadius.value;
+    if (
+      selectedPoint.value &&
+      containsDrink.value &&
+      mapConfig.value?.configured &&
+      !mapInsideRadius.value
+    )
+      return false;
+    if (addressWard.value)
+      return wardKey(zone.phuong_xa) === wardKey(addressWard.value);
+    return addressMode.value === "manual";
   }),
 );
 const selectedZone = computed(
@@ -98,12 +168,6 @@ const quoteItems = computed(() =>
   Array.isArray(quote.value?.items) ? quote.value.items : [],
 );
 
-function normalize(value) {
-  return String(value || "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .toLocaleLowerCase("vi");
-}
 function initialContact() {
   if (!receiverName.value && auth.user?.ho_ten)
     receiverName.value = auth.user.ho_ten;
@@ -125,11 +189,19 @@ function draft() {
     if (addressMode.value === "saved" && selectedAddress.value) {
       data.ma_dia_chi = Number(selectedAddressId.value);
     } else {
-      data.tinh_thanh = selectedZone.value?.tinh_thanh || "";
-      data.phuong_xa = selectedZone.value?.phuong_xa || "";
+      data.tinh_thanh =
+        selectedZone.value?.tinh_thanh || manualCity.value.trim();
+      data.phuong_xa =
+        String(selectedZone.value?.phuong_xa || "").trim() === "*"
+          ? manualWard.value.trim()
+          : selectedZone.value?.phuong_xa || manualWard.value.trim();
       data.dia_chi_giao_hang = addressDetail.value.trim();
       data.ten_nguoi_nhan = receiverName.value.trim();
       data.sdt_nguoi_nhan = receiverPhone.value.trim();
+    }
+    if (selectedPoint.value) {
+      data.vi_do_giao = selectedPoint.value.lat;
+      data.kinh_do_giao = selectedPoint.value.lng;
     }
   } else {
     data.ten_nguoi_nhan = receiverName.value.trim();
@@ -146,14 +218,97 @@ watch(method, (value) => {
   paymentMethod.value = value === "GIAO_TAN_NOI" ? "COD" : "TIEN_MAT";
   selectedZoneId.value = "";
 });
-watch([addressMode, selectedAddressId, compatibleZones], () => {
-  if (
-    !compatibleZones.value.some(
-      (z) => String(z.ma_khu_vuc) === selectedZoneId.value,
-    )
-  )
-    selectedZoneId.value = "";
+watch(compatibleZones, (list) => {
+  if (!list.some((z) => String(z.ma_khu_vuc) === selectedZoneId.value)) {
+    selectedZoneId.value = list.length === 1 ? String(list[0].ma_khu_vuc) : "";
+  }
 });
+watch([addressMode, selectedAddressId], () => {
+  // Neu thay dia chi, khong duoc dung toa do ghim cua dia chi truoc.
+  const address = addressMode.value === "saved" ? selectedAddress.value : null;
+  const lat = Number(address?.vi_do),
+    lng = Number(address?.kinh_do);
+  selectedPoint.value =
+    address?.vi_do != null &&
+    address?.kinh_do != null &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng)
+      ? { lat, lng }
+      : null;
+  mapMessage.value = "";
+});
+watch(selectedZoneId, (newId) => {
+  if (addressMode.value !== "manual") return;
+  const zone = zones.value.find((z) => String(z.ma_khu_vuc) === newId);
+  if (zone && String(zone.phuong_xa).trim() !== "*") {
+    manualCity.value = zone.tinh_thanh;
+    manualWard.value = zone.phuong_xa;
+  }
+});
+
+async function locateAddress() {
+  const a = addressMode.value === "saved" ? selectedAddress.value : null;
+  const street = a?.dia_chi_chi_tiet || addressDetail.value.trim();
+  const ward = a?.phuong_xa || manualWard.value.trim();
+  const city = a?.tinh_thanh || manualCity.value.trim();
+  if (!street || !city) {
+    mapMessage.value = "Vui lòng nhập địa chỉ trước khi tìm.";
+    return;
+  }
+  geocoding.value = true;
+  mapMessage.value = "";
+  try {
+    // Chi gui dia chi toi dich vu ban do khi khach BAM nut nay.
+    const result = await findAddressOnMap(
+      [street, ward, a?.quan_huyen, city, "Viet Nam"]
+        .filter(Boolean)
+        .join(", "),
+    );
+    if (!result.results?.length) {
+      mapMessage.value =
+        "Không tìm thấy địa chỉ. Hãy nhấn vị trí chính xác trên bản đồ.";
+      return;
+    }
+    selectedPoint.value = {
+      lat: result.results[0].lat,
+      lng: result.results[0].lng,
+    };
+    mapMessage.value =
+      "Đã tìm được vị trí gần đúng. Vui lòng xem bản đồ và chỉnh ghim nếu cần.";
+  } catch (e) {
+    mapMessage.value =
+      errorText(e) + " Bạn vẫn có thể chọn điểm thủ công trên bản đồ.";
+  } finally {
+    geocoding.value = false;
+  }
+}
+async function persistPin() {
+  if (!selectedAddress.value || !selectedPoint.value) return;
+  savingPin.value = true;
+  mapMessage.value = "";
+  try {
+    const id = selectedAddress.value.ma_dia_chi;
+    await editAddress(id, {
+      vi_do: selectedPoint.value.lat,
+      kinh_do: selectedPoint.value.lng,
+    });
+    addresses.value = addresses.value.map((a) =>
+      a.ma_dia_chi === id
+        ? {
+            ...a,
+            vi_do: selectedPoint.value.lat,
+            kinh_do: selectedPoint.value.lng,
+          }
+        : a,
+    );
+    mapMessage.value =
+      "Đã lưu tọa độ cho địa chỉ này. Lần sau bạn không cần chọn lại ghim.";
+  } catch (e) {
+    mapMessage.value = errorText(e);
+  } finally {
+    savingPin.value = false;
+  }
+}
 
 function validate(forCreate = false) {
   if (!cart.items.length) return "Giỏ hàng trống. Hãy chọn sản phẩm trước.";
@@ -188,6 +343,7 @@ async function load() {
       cart.refresh(),
       listDeliveryZones(),
       auth.loggedIn ? listAddresses() : Promise.resolve([]),
+      getDeliveryMapConfig(),
     ]);
     if (result[0].status === "rejected")
       error.value = errorText(result[0].reason);
@@ -205,6 +361,10 @@ async function load() {
         addressMode.value = "saved";
       }
     }
+    if (result[3].status === "fulfilled") mapConfig.value = result[3].value;
+    else
+      mapMessage.value =
+        "Chưa tải được cấu hình bản đồ. Vui lòng kiểm tra Backend.";
   } finally {
     initializing.value = false;
   }
@@ -459,16 +619,55 @@ async function submit() {
                   :key="z.ma_khu_vuc"
                   :value="String(z.ma_khu_vuc)"
                 >
-                  {{ z.ten_khu_vuc }} · {{ z.phuong_xa }}, {{ z.tinh_thanh }} ·
-                  {{ formatVND(z.phi_giao_hang) }}
+                  {{ z.ten_khu_vuc }} ·
+                  {{ z.phuong_xa === "*" ? "Theo bán kính" : z.phuong_xa }},
+                  {{ z.tinh_thanh }} · {{ formatVND(z.phi_giao_hang) }}
                 </option>
               </select>
               <p
                 v-if="!compatibleZones.length"
                 class="checkout-help checkout-warn"
               >
-                Vui lòng kiểm tra địa chỉ hoặc tách giỏ hàng nếu có đồ uống cần
-                giao ngoài vùng hỗ trợ.
+                Không có khu vực khớp với địa chỉ đã lưu. Hãy chọn ghim giao
+                hàng trên bản đồ để kiểm tra vùng nội thành theo bán kính; nếu
+                vẫn không có, quán chưa hỗ trợ địa chỉ này hoặc cần cấu hình lại
+                khu vực giao.
+              </p>
+            </div>
+            <div class="checkout-map-section">
+              <div class="checkout-map-actions">
+                <button
+                  class="btn btn-light"
+                  type="button"
+                  :disabled="geocoding"
+                  @click="locateAddress"
+                >
+                  {{ geocoding ? "ĐANG TÌM..." : "TÌM VỊ TRÍ TỪ ĐỊA CHỈ" }}
+                </button>
+                <button
+                  v-if="
+                    addressMode === 'saved' && selectedAddress && selectedPoint
+                  "
+                  class="btn btn-light"
+                  type="button"
+                  :disabled="savingPin"
+                  @click="persistPin"
+                >
+                  {{ savingPin ? "ĐANG LƯU..." : "LƯU GHIM VÀO ĐỊA CHỈ" }}
+                </button>
+              </div>
+              <p v-if="mapMessage" class="checkout-help">{{ mapMessage }}</p>
+              <DeliveryMap
+                v-model="selectedPoint"
+                :config="mapConfig"
+                :restrict-radius="
+                  containsDrink || selectedZone?.phuong_xa === '*'
+                "
+              />
+              <p class="checkout-help">
+                Bạn có thể chọn trực tiếp điểm nhận trên bản đồ. Chỉ chọn đúng
+                nơi nhận thực tế. Dịch vụ tìm địa chỉ bên ngoài chỉ được gọi khi
+                bạn bấm nút tìm vị trí.
               </p>
             </div>
             <div
@@ -479,20 +678,18 @@ async function submit() {
                 <label for="delivery-province">Tỉnh / thành phố</label
                 ><input
                   id="delivery-province"
+                  v-model="manualCity"
                   class="input"
-                  :value="selectedZone?.tinh_thanh || ''"
-                  readonly
-                  placeholder="Chọn khu vực phía trên"
+                  placeholder="TP Hồ Chí Minh"
                 />
               </div>
               <div class="field">
                 <label for="delivery-ward">Phường / xã</label
                 ><input
                   id="delivery-ward"
+                  v-model="manualWard"
                   class="input"
-                  :value="selectedZone?.phuong_xa || ''"
-                  readonly
-                  placeholder="Chọn khu vực phía trên"
+                  placeholder="Ví dụ: Phường Chánh Hưng"
                 />
               </div>
               <div class="field checkout-full">

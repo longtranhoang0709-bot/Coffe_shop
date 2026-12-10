@@ -277,7 +277,11 @@ onMounted(load);
           <span>Người nhận</span
           ><strong
             >{{ chosen.ten_nguoi_nhan }} · {{ chosen.sdt_nguoi_nhan }}</strong
-          ><span>Hình thức</span><strong>{{ chosen.hinh_thuc_nhan }}</strong
+          >
+          <span>
+            Nhân viên
+          </span><strong> {{chosen.ma_nhan_vien}} _ {{chosen.ten_nhan_vien}}</strong>
+          <span>Hình thức</span><strong>{{ chosen.hinh_thuc_nhan }}</strong
           ><span>Trạng thái</span
           ><strong>{{
             labels[chosen.trang_thai_don] || chosen.trang_thai_don

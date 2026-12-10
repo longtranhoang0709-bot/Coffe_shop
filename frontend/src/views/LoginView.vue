@@ -1,9 +1,12 @@
 <script setup>
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ArrowRight, Eye, EyeOff } from "lucide-vue-next";
 import { useAuthStore } from "../stores/auth";
 import { useCartStore } from "../stores/cart";
+import { useSiteImagesStore } from "../stores/siteImages";
+const siteImages = useSiteImagesStore();
+onMounted(() => siteImages.load());
 const email = ref(""),
   password = ref(""),
   visible = ref(false),
@@ -33,8 +36,10 @@ async function submit() {
 <template>
   <div class="auth-wrap">
     <div class="auth-art">
-      <img src="/images/hero-cup.svg" alt="Tách cà phê coffeShop" />
-      <p>Every good day begins with coffee.</p>
+      <img
+        :src="siteImages.imageFor('DANG_NHAP_ANH')"
+        :alt="siteImages.altFor('DANG_NHAP_ANH')"
+      />
     </div>
     <div class="auth-form-panel">
       <div class="auth-box">
@@ -103,7 +108,8 @@ async function submit() {
           <RouterLink to="/register">Đăng ký ngay</RouterLink>
         </p>
         <p class="auth-bottom" style="line-height: 1.7">
-          Quên mật khẩu?
+          Quên mật khẩu? Tính năng đặt lại qua email sẽ được kết nối khi có API
+          tương ứng; hiện tại chưa khả dụng.
         </p>
       </div>
     </div>

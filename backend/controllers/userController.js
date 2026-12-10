@@ -8,6 +8,8 @@ const addressKeys = [
   "quan_huyen",
   "phuong_xa",
   "dia_chi_chi_tiet",
+  "vi_do",
+  "kinh_do",
 ];
 const addressCreateKeys = [...addressKeys, "la_mac_dinh"];
 const roleCodes = ["CUSTOMER", "STAFF", "ADMIN"];
@@ -94,6 +96,30 @@ function cleanAddress(body, isCreate) {
       if (error) return { error };
     }
     fields.quan_huyen = district ? district.trim() : null;
+  }
+  const hasLat = Object.hasOwn(body, "vi_do");
+  const hasLng = Object.hasOwn(body, "kinh_do");
+  if (hasLat !== hasLng)
+    return { error: "Can gui dong thoi vi_do va kinh_do." };
+  if (hasLat) {
+    const a = body.vi_do,
+      b = body.kinh_do;
+    if (a === null && b === null) {
+      fields.vi_do = null;
+      fields.kinh_do = null;
+    } else if (
+      typeof a === "number" &&
+      typeof b === "number" &&
+      Number.isFinite(a) &&
+      Number.isFinite(b) &&
+      a >= -90 &&
+      a <= 90 &&
+      b >= -180 &&
+      b <= 180
+    ) {
+      fields.vi_do = a;
+      fields.kinh_do = b;
+    } else return { error: "Toa do vi_do / kinh_do khong hop le." };
   }
   if (isCreate) {
     if (

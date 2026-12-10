@@ -5,6 +5,8 @@ const roles = require("../middlewares/roleMiddleware");
 const c = require("../controllers/shippingController");
 const r = express.Router();
 r.get("/zones", c.publicList);
+r.get("/map-config", c.mapConfig);
+r.get("/geocode", c.lookupAddress);
 r.get("/admin/zones", auth, roles("ADMIN"), c.adminList);
 r.post("/admin/zones", auth, roles("ADMIN"), c.create);
 r.patch("/admin/zones/:id", auth, roles("ADMIN"), c.update);

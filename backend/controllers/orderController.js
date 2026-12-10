@@ -51,6 +51,8 @@ function cleanQuote(body, requireContact = false) {
     "phuong_thuc",
     "thoi_gian_nhan",
     "ghi_chu",
+    "vi_do_giao",
+    "kinh_do_giao",
   ];
   if (Object.keys(body).some((k) => !allowed.includes(k)))
     throw fail(400, "Body co truong khong duoc phep.");
@@ -99,6 +101,26 @@ function cleanQuote(body, requireContact = false) {
     if (!phone(body.sdt_nguoi_nhan))
       throw fail(400, "sdt_nguoi_nhan khong hop le.");
     data.sdt_nguoi_nhan = body.sdt_nguoi_nhan.trim();
+  }
+  const hasLat = own(body, "vi_do_giao");
+  const hasLng = own(body, "kinh_do_giao");
+  if (hasLat !== hasLng)
+    throw fail(400, "Can cung cap dong thoi vi_do_giao va kinh_do_giao.");
+  if (hasLat) {
+    if (!isShipping)
+      throw fail(400, "Don tai quan/mang di khong can toa do giao.");
+    if (
+      typeof body.vi_do_giao !== "number" ||
+      typeof body.kinh_do_giao !== "number" ||
+      !Number.isFinite(body.vi_do_giao) ||
+      !Number.isFinite(body.kinh_do_giao) ||
+      Math.abs(body.vi_do_giao) > 90 ||
+      Math.abs(body.kinh_do_giao) > 180
+    ) {
+      throw fail(400, "Toa do giao hang khong hop le.");
+    }
+    data.vi_do_giao = body.vi_do_giao;
+    data.kinh_do_giao = body.kinh_do_giao;
   }
   if (body.thoi_gian_nhan != null) {
     if (

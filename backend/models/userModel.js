@@ -35,7 +35,7 @@ async function updateProfile(userId, fields) {
 async function listAddresses(userId) {
   const [rows] = await pool.execute(
     `SELECT ma_dia_chi, ten_nguoi_nhan, sdt_nguoi_nhan,
-            tinh_thanh, quan_huyen, phuong_xa, dia_chi_chi_tiet, la_mac_dinh
+            tinh_thanh, quan_huyen, phuong_xa, dia_chi_chi_tiet, la_mac_dinh, vi_do, kinh_do
      FROM DIA_CHI_NGUOI_DUNG
      WHERE ma_nguoi_dung = ?
      ORDER BY la_mac_dinh DESC, ma_dia_chi ASC`,
@@ -47,7 +47,7 @@ async function listAddresses(userId) {
 async function getAddress(userId, addressId) {
   const [rows] = await pool.execute(
     `SELECT ma_dia_chi, ten_nguoi_nhan, sdt_nguoi_nhan,
-            tinh_thanh, quan_huyen, phuong_xa, dia_chi_chi_tiet, la_mac_dinh
+            tinh_thanh, quan_huyen, phuong_xa, dia_chi_chi_tiet, la_mac_dinh, vi_do, kinh_do
      FROM DIA_CHI_NGUOI_DUNG
      WHERE ma_nguoi_dung = ? AND ma_dia_chi = ? LIMIT 1`,
     [userId, addressId],
@@ -76,8 +76,8 @@ async function createAddress(userId, data) {
     const [result] = await conn.execute(
       `INSERT INTO DIA_CHI_NGUOI_DUNG
        (ma_nguoi_dung, ten_nguoi_nhan, sdt_nguoi_nhan, tinh_thanh,
-        quan_huyen, phuong_xa, dia_chi_chi_tiet, la_mac_dinh)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        quan_huyen, phuong_xa, dia_chi_chi_tiet, la_mac_dinh, vi_do, kinh_do)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         userId,
         data.ten_nguoi_nhan,
@@ -87,6 +87,8 @@ async function createAddress(userId, data) {
         data.phuong_xa,
         data.dia_chi_chi_tiet,
         makeDefault ? 1 : 0,
+        data.vi_do ?? null,
+        data.kinh_do ?? null,
       ],
     );
     await conn.commit();
@@ -107,8 +109,21 @@ async function updateAddress(userId, addressId, fields) {
     quan_huyen: "quan_huyen",
     phuong_xa: "phuong_xa",
     dia_chi_chi_tiet: "dia_chi_chi_tiet",
+    vi_do: "vi_do",
+    kinh_do: "kinh_do",
   };
-  const entries = Object.entries(fields);
+  const updatedFields = { ...fields };
+  // Neu dia chi van ban thay doi ma khong gui toa do moi, xoa ghim cu de tranh giao sai.
+  if (
+    ["tinh_thanh", "phuong_xa", "dia_chi_chi_tiet"].some((k) =>
+      Object.hasOwn(fields, k),
+    ) &&
+    !Object.hasOwn(fields, "vi_do")
+  ) {
+    updatedFields.vi_do = null;
+    updatedFields.kinh_do = null;
+  }
+  const entries = Object.entries(updatedFields);
   const assignments = entries.map(([key]) => `${mapping[key]} = ?`).join(", ");
   const [result] = await pool.execute(
     `UPDATE DIA_CHI_NGUOI_DUNG SET ${assignments}

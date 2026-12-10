@@ -13,6 +13,7 @@ import {
   Users,
   ClipboardList,
   ChartNoAxesCombined,
+  Images,
   ArrowLeft,
   LogOut,
   Menu,
@@ -29,6 +30,7 @@ const links = computed(() =>
     ? [
         { path: "/admin", label: "Tổng quan", icon: LayoutDashboard },
         { path: "/admin/products", label: "Sản phẩm", icon: Coffee },
+        { path: "/admin/images", label: "Hình ảnh & banner", icon: Images },
         { path: "/admin/categories", label: "Danh mục", icon: Tags },
         { path: "/admin/inventory", label: "Tồn kho", icon: Boxes },
         {

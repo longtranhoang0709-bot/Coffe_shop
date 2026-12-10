@@ -99,6 +99,12 @@ const routes = [
         meta: { title: "Sản phẩm" },
       },
       {
+        path: "images",
+        name: "admin-images",
+        component: () => import("../views/admin/SiteImagesView.vue"),
+        meta: { title: "Hình ảnh & banner" },
+      },
+      {
         path: "categories",
         name: "admin-categories",
         component: () => import("../views/admin/CategoriesView.vue"),

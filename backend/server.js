@@ -24,6 +24,7 @@ const shippingRoutes = require("./routes/shippingRoutes");
 const promotionRoutes = require("./routes/promotionRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const reportRoutes = require("./routes/reportRoutes");
+const siteImageRoutes = require("./routes/siteImageRoutes");
 
 // Cau hinh cho phep frontend ket noi
 app.use(
@@ -57,7 +58,15 @@ app.use(
   "/uploads/products",
   express.static(path.join(__dirname, "uploads", "products"))
 );
+// Cau hinh cho phep truy cap anh giao dien tu frontend
+app.use(
+  "/uploads/site",
+  express.static(
+    path.join(__dirname, "uploads", "site")
+  )
+);
 
+app.use("/api/site-images", siteImageRoutes);
 // Trang kiem tra Backend
 app.get("/", (req, res) => {
   res.json({

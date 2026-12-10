@@ -4,7 +4,10 @@ import { ArrowUpRight, Leaf, Truck, Coffee } from "lucide-vue-next";
 import { getProducts } from "../api/products";
 import { errorText } from "../api/axios";
 import ProductCard from "../components/ProductCard.vue";
+import { useSiteImagesStore } from "../stores/siteImages";
 
+const siteImages = useSiteImagesStore();
+onMounted(() => siteImages.load());
 const products = ref([]);
 const loading = ref(true);
 const error = ref("");
@@ -20,32 +23,25 @@ onMounted(async () => {
 </script>
 <template>
   <div>
-    <section class="hero">
-      <div class="container hero-inner">
-        <div class="hero-copy">
-          <p class="overline">WELCOME TO COFFESHOP • EST. 2026</p>
-          <h1>Hương vị<br />từ những <em>điều giản dị.</em></h1>
-          <p>
-            Từ tách cà phê buổi sáng đến những mẻ hạt rang nguyên chất. Mỗi
-            khoảnh khắc đều xứng đáng có một hương vị riêng.
-          </p>
-          <div class="hero-actions">
-            <RouterLink class="btn btn-dark" to="/menu"
-              >KHÁM PHÁ THỰC ĐƠN <ArrowUpRight :size="17" /></RouterLink
-            ><RouterLink
-              class="arrow-link"
-              :to="{ name: 'menu', query: { type: 'DONG_GOI' } }"
-              >Cà phê hạt & bột <ArrowUpRight :size="15"
-            /></RouterLink>
-          </div>
-        </div>
-        <div class="hero-visual">
-          <img src="/images/hero-cup.svg" alt="Tách cà phê thơm" />
-          <div class="hero-badge">
-            <strong>100%</strong><span>COFFEE<br />MOMENT</span>
-          </div>
-          <span class="hero-index">01 / GOOD COFFEE, GOOD DAY</span>
-        </div>
+    <!-- Banner tran trang: anh phu khung, chi giu hai nut dieu huong. -->
+    <section class="hero hero-fullbleed" aria-label="Banner coffeShop">
+      <img
+        class="hero-cover-photo"
+        :src="siteImages.imageFor('TRANG_CHU_HERO')"
+        :alt="siteImages.altFor('TRANG_CHU_HERO')"
+        fetchpriority="high"
+      />
+      <div class="hero-cover-shade" aria-hidden="true"></div>
+      <div class="container hero-cover-actions">
+        <RouterLink class="hero-cover-btn hero-cover-btn-primary" to="/menu">
+          KHÁM PHÁ THỰC ĐƠN <ArrowUpRight :size="17" />
+        </RouterLink>
+        <RouterLink
+          class="hero-cover-btn hero-cover-btn-secondary"
+          :to="{ name: 'menu', query: { type: 'DONG_GOI' } }"
+        >
+          CÀ PHÊ HẠT &amp; BỘT <ArrowUpRight :size="17" />
+        </RouterLink>
       </div>
     </section>
     <div class="trust-bar">
@@ -72,7 +68,9 @@ onMounted(async () => {
         <RouterLink
           :to="{ name: 'menu', query: { type: 'DO_UONG' } }"
           class="category-tile"
-          ><img src="/images/drink.svg" alt="Cà phê pha chế" />
+          ><img
+            :src="siteImages.imageFor('DANH_MUC_DO_UONG')"
+            :alt="siteImages.altFor('DANH_MUC_DO_UONG')" />
           <div class="tile-copy">
             <span>01 / SIGNATURE</span>
             <h3>Đồ uống pha chế</h3>
@@ -82,7 +80,9 @@ onMounted(async () => {
         <RouterLink
           :to="{ name: 'menu', query: { type: 'DONG_GOI' } }"
           class="category-tile"
-          ><img src="/images/pack.svg" alt="Cà phê nguyên chất" />
+          ><img
+            :src="siteImages.imageFor('DANH_MUC_DONG_GOI')"
+            :alt="siteImages.altFor('DANH_MUC_DONG_GOI')" />
           <div class="tile-copy">
             <span>02 / PREMIUM</span>
             <h3>Hạt cà phê nguyên chất</h3>
@@ -90,7 +90,9 @@ onMounted(async () => {
           <ArrowUpRight class="tile-arrow" :size="23"
         /></RouterLink>
         <RouterLink to="/menu" class="category-tile"
-          ><img src="/images/beans.svg" alt="Khám phá thực đơn" />
+          ><img
+            :src="siteImages.imageFor('DANH_MUC_KHAM_PHA')"
+            :alt="siteImages.altFor('DANH_MUC_KHAM_PHA')" />
           <div class="tile-copy">
             <span>03 / DISCOVER</span>
             <h3>Khám phá mọi hương vị</h3>
@@ -125,25 +127,24 @@ onMounted(async () => {
         </p>
       </div>
     </section>
-    <section class="story-section">
-      <div class="container story-inner">
-        <div class="story-visual">
-          <img src="/images/pack.svg" alt="Cà phê rang xay đóng gói" />
-        </div>
-        <div class="story-content">
-          <span class="eyebrow">TỪ HẠT CÀ PHÊ ĐẾN TÁCH YÊU THÍCH</span>
-          <h2>Tinh tế trong<br />từng <em>hương vị.</em></h2>
-          <p>
-            Mỗi dòng cà phê mang trong mình một cá tính riêng. Khám phá những
-            hạt cà phê đã rang và xay với các quy cách đóng gói phù hợp nhu cầu
-            của bạn.
-          </p>
-          <RouterLink
-            class="btn btn-dark"
-            :to="{ name: 'menu', query: { type: 'DONG_GOI' } }"
-            >KHÁM PHÁ CÀ PHÊ NGUYÊN CHẤT <ArrowUpRight :size="16"
-          /></RouterLink>
-        </div>
+    <!-- Anh gioi thieu phu toan khu vuc, noi dung dat de len anh thay vi chia 2 cot. -->
+    <section class="story-section story-fullbleed">
+      <img
+        class="story-cover-photo"
+        :src="siteImages.imageFor('GIOI_THIEU_HAT')"
+        :alt="siteImages.altFor('GIOI_THIEU_HAT')"
+        loading="lazy"
+      />
+      <div class="story-cover-shade" aria-hidden="true"></div>
+      <div class="container story-cover-content">
+        <span class="eyebrow">CÀ PHÊ HẠT &amp; BỘT NGUYÊN CHẤT</span>
+        <h2>Khám phá <em>hương vị.</em></h2>
+        <RouterLink
+          class="hero-cover-btn hero-cover-btn-primary"
+          :to="{ name: 'menu', query: { type: 'DONG_GOI' } }"
+        >
+          KHÁM PHÁ CÀ PHÊ NGUYÊN CHẤT <ArrowUpRight :size="16" />
+        </RouterLink>
       </div>
     </section>
   </div>

@@ -1,15 +1,5 @@
--- =============================================================
 -- DU AN: Website ban ca phe (coffeShop)
 -- MySQL 8.0.16+ / InnoDB / utf8mb4
--- Chuyen doi tu file coffe_demo_sqlserver(1).sql (SQL Server)
--- Tao 19 bang, 21 khoa ngoai. KHONG them du lieu mau.
--- Chay mot lan trong MySQL Workbench tren database moi.
--- Khong co DROP TABLE / DROP DATABASE de tranh xoa du lieu.
--- Chu y: truong quan_huyen duoc giu tu file cu, nhung de NULL
--- vi dia chi hanh chinh moi co the khong can cap quan/huyen.
--- JSON goc NVARCHAR(MAX) -> JSON; CHECK ISJSON khong can.
--- Index loc SQL Server -> unique index bieu thuc cua MySQL 8.
--- =============================================================
 
 CREATE DATABASE IF NOT EXISTS `coffe_demo`
     CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

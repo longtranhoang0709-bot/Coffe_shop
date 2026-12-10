@@ -1,6 +1,7 @@
 "use strict";
 // Module 5: MySQL / mysql2, dung dung 19 bang cua coffe_demo.
 const pool = require("../config/db");
+const deliveryArea = require("../config/deliveryArea");
 const { randomBytes } = require("node:crypto");
 
 const S = Object.freeze({
@@ -282,11 +283,11 @@ async function priceCoupon(conn, code, subtotal, lock) {
     discount: Math.min(discount, subtotal),
   };
 }
-async function deliveryFee(conn, data, calc) {
+async function deliveryFee(conn, data, calc, point) {
   if (data.hinh_thuc_nhan !== SHIPPING) {
     if (data.ma_khu_vuc != null)
       throw fail(400, "Don tai quan/mang di khong can ma_khu_vuc.");
-    return { id: null, fee: 0 };
+    return { id: null, fee: 0, distance_km: null };
   }
   if (!positiveInt(data.ma_khu_vuc))
     throw fail(400, "Don giao tan noi can ma_khu_vuc.");
@@ -303,28 +304,81 @@ async function deliveryFee(conn, data, calc) {
   if (!data.tinh_thanh || !data.phuong_xa)
     throw fail(400, "Can tinh_thanh va phuong_xa khi giao hang.");
   if (
-    normalizeText(zone.tinh_thanh) !== normalizeText(data.tinh_thanh) ||
-    normalizeText(zone.phuong_xa) !== normalizeText(data.phuong_xa)
+    deliveryArea.cityKey(zone.tinh_thanh) !==
+    deliveryArea.cityKey(data.tinh_thanh)
+  )
+    throw fail(409, "Tinh/thanh khong khop khu vuc giao hang.");
+
+  // Zone phuong_xa='*' la vung giao theo ban kinh cau hinh, KHONG phai toan TP.HCM.
+  // Luon kiem tra tren backend; frontend khong duoc tu quyet dinh phi hoac quyen giao.
+  const broadZone = String(zone.phuong_xa || "").trim() === "*";
+  if (
+    calc.containsDrink &&
+    point &&
+    deliveryArea.configured &&
+    !deliveryArea.coverage(point).inside
   ) {
-    throw fail(
-      409,
-      "Tinh/thanh hoac phuong/xa khong khop khu vuc giao hang da chon.",
-    );
+    throw fail(409, "Diem giao do uong nam ngoai ban kinh phuc vu cua quan.");
   }
+  if (broadZone) {
+    if (deliveryArea.cityKey(data.tinh_thanh) !== "ho chi minh")
+      throw fail(409, "Vung ban kinh chi ap dung noi thanh TP.HCM.");
+    if (!deliveryArea.configured)
+      throw fail(503, "Quan chua cau hinh toa do va ban kinh giao hang.");
+    if (!point)
+      throw fail(
+        400,
+        "Vui long chon diem giao tren ban do de kiem tra pham vi.",
+      );
+    if (!deliveryArea.coverage(point).inside)
+      throw fail(409, "Diem giao nam ngoai ban kinh giao hang cua quan.");
+  } else if (
+    deliveryArea.wardKey(zone.phuong_xa) !==
+    deliveryArea.wardKey(data.phuong_xa)
+  ) {
+    throw fail(409, "Phuong/xa khong khop khu vuc giao hang.");
+  }
+
+  const coverage = point ? deliveryArea.coverage(point) : { distance_km: null };
   return {
     id: zone.ma_khu_vuc,
     fee: cents(zone.phi_giao_hang),
     ten_khu_vuc: zone.ten_khu_vuc,
+    distance_km: coverage.distance_km,
   };
 }
+
+function inputPoint(data) {
+  const hasLat =
+    data.vi_do_giao !== undefined &&
+    data.vi_do_giao !== null &&
+    data.vi_do_giao !== "";
+  const hasLng =
+    data.kinh_do_giao !== undefined &&
+    data.kinh_do_giao !== null &&
+    data.kinh_do_giao !== "";
+  if (hasLat !== hasLng)
+    throw fail(400, "Vi do va kinh do phai cung duoc cung cap.");
+  if (!hasLat) return null;
+  const point = deliveryArea.parsePoint(data.vi_do_giao, data.kinh_do_giao);
+  if (!point) throw fail(400, "Toa do giao hang khong hop le.");
+  return point;
+}
+
 async function resolveAddress(conn, owner, data) {
   if (data.hinh_thuc_nhan !== SHIPPING)
-    return { tinh_thanh: null, phuong_xa: null, dia_chi_giao_hang: null };
+    return {
+      tinh_thanh: null,
+      phuong_xa: null,
+      dia_chi_giao_hang: null,
+      point: null,
+    };
+  const requestedPoint = inputPoint(data);
   if (data.ma_dia_chi != null) {
     if (!owner.userId)
       throw fail(403, "Khach vang lai khong duoc dung dia chi cua tai khoan.");
     const [rows] = await conn.execute(
-      `SELECT tinh_thanh,phuong_xa,dia_chi_chi_tiet,ten_nguoi_nhan,sdt_nguoi_nhan
+      `SELECT tinh_thanh,phuong_xa,dia_chi_chi_tiet,ten_nguoi_nhan,sdt_nguoi_nhan,vi_do,kinh_do
        FROM DIA_CHI_NGUOI_DUNG WHERE ma_dia_chi=? AND ma_nguoi_dung=?`,
       [data.ma_dia_chi, owner.userId],
     );
@@ -335,26 +389,30 @@ async function resolveAddress(conn, owner, data) {
       dia_chi_giao_hang: rows[0].dia_chi_chi_tiet,
       ten_nguoi_nhan: rows[0].ten_nguoi_nhan,
       sdt_nguoi_nhan: rows[0].sdt_nguoi_nhan,
+      point:
+        requestedPoint ||
+        deliveryArea.parsePoint(rows[0].vi_do, rows[0].kinh_do),
     };
   }
-  if (!data.dia_chi_giao_hang || !data.tinh_thanh || !data.phuong_xa) {
+  if (!data.dia_chi_giao_hang || !data.tinh_thanh || !data.phuong_xa)
     throw fail(
       400,
       "Dia chi giao hang can tinh_thanh, phuong_xa va dia_chi_giao_hang.",
     );
-  }
   return {
     tinh_thanh: data.tinh_thanh,
     phuong_xa: data.phuong_xa,
     dia_chi_giao_hang: data.dia_chi_giao_hang,
+    point: requestedPoint,
   };
 }
+
 async function calculate(conn, owner, data, lock) {
   const calc = await calculateCart(conn, owner, lock);
   const address = await resolveAddress(conn, owner, data);
   const fullAddress = { ...data, ...address };
   await stockCheck(conn, calc, lock);
-  const zone = await deliveryFee(conn, fullAddress, calc);
+  const zone = await deliveryFee(conn, fullAddress, calc, address.point);
   const coupon = await priceCoupon(
     conn,
     data.ma_code || null,
@@ -371,6 +429,7 @@ function publicQuote(result) {
     tam_tinh: money(result.calc.subtotal),
     tien_giam: money(result.coupon.discount),
     phi_giao: money(result.zone.fee),
+    khoang_cach_km: result.zone.distance_km,
     tong_tien: money(result.total),
     ma_code: result.coupon.code,
     khu_vuc: result.zone.ten_khu_vuc || null,
@@ -386,7 +445,7 @@ async function create(owner, data) {
   try {
     await conn.beginTransaction();
     const computed = await calculate(conn, owner, data, true);
-    const { calc, coupon, zone, total, fullAddress } = computed;
+    const { calc, coupon, zone, total, fullAddress, address } = computed;
     // Ton kho duoc tru trong giao dich duy nhat; loi giua chung se rollback toan bo.
     for (const [variantId, qty] of [...calc.quantities.entries()].sort(
       (a, b) => a[0] - b[0],
@@ -421,8 +480,9 @@ async function create(owner, data) {
       `INSERT INTO DON_HANG
         (ma_don,ma_nguoi_dung,ma_khu_vuc,ma_giam_gia,hinh_thuc_nhan,
          ten_nguoi_nhan,sdt_nguoi_nhan,tinh_thanh,phuong_xa,dia_chi_giao_hang,
-         thoi_gian_nhan,tam_tinh,tien_giam,phi_giao,tong_tien,trang_thai_don,ghi_chu)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         thoi_gian_nhan,tam_tinh,tien_giam,phi_giao,tong_tien,trang_thai_don,ghi_chu,
+         vi_do_giao,kinh_do_giao,khoang_cach_km)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         code,
         owner.userId || null,
@@ -441,6 +501,9 @@ async function create(owner, data) {
         money(total),
         S.PENDING,
         data.ghi_chu || null,
+        address.point?.lat ?? null,
+        address.point?.lng ?? null,
+        zone.distance_km,
       ],
     );
     const orderId = result.insertId;
@@ -507,10 +570,12 @@ async function getDetail(id) {
     `SELECT d.*, t.ma_thanh_toan,t.phuong_thuc,t.trang_thai_thanh_toan,t.so_tien,
             t.ma_giao_dich_vnpay,t.ngay_thanh_toan,
             vc.ma_van_chuyen,vc.don_vi_van_chuyen,vc.ma_van_don,vc.trang_thai_giao,
-            vc.ngay_gui,vc.ngay_giao_thanh_cong
+            vc.ngay_gui,vc.ngay_giao_thanh_cong,
+            nv.ho_ten AS ten_nhan_vien
      FROM DON_HANG d
      LEFT JOIN THANH_TOAN t ON t.ma_don_hang=d.ma_don_hang
      LEFT JOIN VAN_CHUYEN vc ON vc.ma_don_hang=d.ma_don_hang
+     LEFT JOIN NGUOI_DUNG nv ON nv.ma_nguoi_dung=d.ma_nhan_vien
      WHERE d.ma_don_hang=? LIMIT 1`,
     [id],
   );
@@ -566,8 +631,10 @@ async function adminOrders({ page, limit, status, search }) {
   const [rows] = await pool.execute(
     `SELECT d.ma_don_hang,d.ma_don,d.ma_nguoi_dung,d.ma_nhan_vien,d.hinh_thuc_nhan,
             d.ten_nguoi_nhan,d.tong_tien,d.trang_thai_don,d.ngay_dat,
+            nv.ho_ten AS ten_nhan_vien,
             t.phuong_thuc,t.trang_thai_thanh_toan
-     FROM DON_HANG d LEFT JOIN THANH_TOAN t ON t.ma_don_hang=d.ma_don_hang ${w}
+     FROM DON_HANG d LEFT JOIN THANH_TOAN t ON t.ma_don_hang=d.ma_don_hang
+     LEFT JOIN NGUOI_DUNG nv ON nv.ma_nguoi_dung=d.ma_nhan_vien ${w}
      ORDER BY d.ngay_dat DESC,d.ma_don_hang DESC LIMIT ? OFFSET ?`,
     [...params, limit, (page - 1) * limit],
   );
