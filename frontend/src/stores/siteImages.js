@@ -9,21 +9,21 @@ export const FALLBACK_SITE_IMAGES = [
     "Ảnh Hero trang chủ",
     "/images/hero-cup.svg",
     "Banner coffeShop",
-    "16:7 (desktop)",
+    "16:9",
   ],
   [
     "DANG_NHAP_ANH",
     "Ảnh đăng nhập",
     "/images/hero-cup.svg",
     "Cà phê cho ngày mới",
-    "4:5",
+    "Tỷ lệ gốc (4:3 hoặc 3:2)",
   ],
   [
     "DANG_KY_ANH",
     "Ảnh đăng ký",
     "/images/pack.svg",
     "Cà phê hạt nguyên chất",
-    "4:5",
+    "Tỷ lệ gốc (4:3 hoặc 3:2)",
   ],
   [
     "DANH_MUC_DO_UONG",
@@ -51,7 +51,7 @@ export const FALLBACK_SITE_IMAGES = [
     "Ảnh giới thiệu cà phê hạt",
     "/images/pack.svg",
     "Cà phê rang xay đóng gói",
-    "16:6 (desktop)",
+    "16:9",
   ],
 ];
 

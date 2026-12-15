@@ -25,6 +25,47 @@ const product = ref(null),
   quantity = ref(1),
   adding = ref(false);
 const variants = computed(() => product.value?.bien_the || []);
+const isGround = computed(() => product.value?.la_ca_phe_bot === true);
+const grindOptions = [
+  { value: "COARSE", label: "Xay thô" },
+  { value: "MEDIUM", label: "Xay vừa" },
+  { value: "FINE", label: "Xay mịn" },
+];
+const selectedGrind = ref("");
+const visibleVariants = computed(() =>
+  isGround.value
+    ? variants.value.filter((v) => v.do_xay === selectedGrind.value)
+    : variants.value,
+);
+function hasGrind(grade) {
+  return variants.value.some((v) => v.do_xay === grade);
+}
+function chooseGrind(grade) {
+  if (!hasGrind(grade)) return;
+  const before = selectedVariant.value;
+  selectedGrind.value = grade;
+  const rows = visibleVariants.value;
+  selectedVariant.value =
+    rows.find(
+      (v) =>
+        v.khoi_luong_gram === before?.khoi_luong_gram &&
+        v.loai_hat === before?.loai_hat,
+    ) ||
+    rows.find((v) => Number(v.so_luong_ton) > 0) ||
+    rows[0] ||
+    null;
+  notice.value = "";
+  error.value = "";
+}
+function variantLabel(v) {
+  const name = String(v.ten_bien_the || "").replace(
+    /\s*[·|–—-]\s*(COARSE|MEDIUM|FINE)\s*$/i,
+    "",
+  );
+  return v.khoi_luong_gram && !name.includes(String(v.khoi_luong_gram))
+    ? `${name} · ${v.khoi_luong_gram}g`
+    : name;
+}
 const groups = computed(() => product.value?.nhom_tuy_chon || []);
 const price = computed(() => {
   let amount = Number(selectedVariant.value?.gia_ban || 0);
@@ -57,9 +98,28 @@ async function load() {
   error.value = "";
   try {
     product.value = await getProduct(route.params.id);
-    selectedVariant.value = variants.value[0] || null;
+    selectedGrind.value = "";
+    selectedVariant.value = null;
     selectedOptions.value = {};
     quantity.value = 1;
+    notice.value = "";
+    if (isGround.value) {
+      const preferred =
+        variants.value.find(
+          (v) =>
+            grindOptions.some((g) => g.value === v.do_xay) &&
+            Number(v.so_luong_ton) > 0,
+        ) ||
+        variants.value.find((v) =>
+          grindOptions.some((g) => g.value === v.do_xay),
+        );
+      if (preferred) {
+        selectedGrind.value = preferred.do_xay;
+        selectedVariant.value = preferred;
+      }
+    } else {
+      selectedVariant.value = variants.value[0] || null;
+    }
     groups.value.forEach((g) => {
       selectedOptions.value[g.ma_nhom_tuy_chon] =
         g.bat_buoc_chon && g.gia_tri?.length ? [g.gia_tri[0].ma_tuy_chon] : [];
@@ -82,7 +142,7 @@ function selectOption(g, o) {
   }
 }
 async function addCart() {
-  if (!selectedVariant.value) return;
+  if (!selectedVariant.value || soldOut.value || adding.value) return;
   adding.value = true;
   error.value = "";
   notice.value = "";
@@ -130,29 +190,61 @@ watch(() => route.params.id, load);
         >
         <h1>{{ product.ten_san_pham }}</h1>
         <p class="muted" style="font-size: 12px">{{ product.ten_danh_muc }}</p>
-        <p class="detail-price">{{ formatVND(price) }}</p>
+        <p class="detail-price">
+          {{ selectedVariant ? formatVND(price) : "Chưa có quy cách phù hợp" }}
+        </p>
         <p class="detail-description">
           {{
             product.mo_ta ||
             "Khám phá hương vị cà phê được chọn lọc với nhiều quy cách và tùy chọn phù hợp với sở thích của bạn."
           }}
         </p>
-        <template v-if="variants.length"
-          ><p class="option-title">CHỌN QUY CÁCH / KÍCH THƯỚC</p>
+        <template v-if="isGround">
+          <p class="option-title">ĐỘ XAY CÀ PHÊ</p>
+          <div class="choice-list" role="group" aria-label="Chọn độ xay">
+            <button
+              v-for="g in grindOptions"
+              :key="g.value"
+              type="button"
+              class="choice"
+              :class="{ active: selectedGrind === g.value }"
+              :disabled="!hasGrind(g.value) || adding"
+              :aria-pressed="selectedGrind === g.value"
+              @click="chooseGrind(g.value)"
+            >
+              {{ g.value }} · {{ g.label }}
+            </button>
+          </div>
+          <p
+            v-if="!selectedVariant"
+            class="muted"
+            style="font-size: 13px; margin-top: 10px"
+          >
+            Sản phẩm chưa có biến thể độ xay phù hợp.
+          </p>
+        </template>
+        <template v-if="visibleVariants.length"
+          ><p class="option-title">
+            {{ isGround ? "CHỌN KHỐI LƯỢNG" : "CHỌN QUY CÁCH / KÍCH THƯỚC" }}
+          </p>
           <div class="choice-list">
             <button
-              v-for="variant in variants"
+              v-for="variant in visibleVariants"
               :key="variant.ma_bien_the"
+              type="button"
               class="choice"
               :class="{
                 active: selectedVariant?.ma_bien_the === variant.ma_bien_the,
               }"
-              @click="selectedVariant = variant"
+              :disabled="adding"
+              @click="
+                selectedVariant = variant;
+                notice = '';
+                error = '';
+              "
             >
-              {{ variant.ten_bien_the
-              }}<span v-if="variant.khoi_luong_gram">
-                · {{ variant.khoi_luong_gram }}g</span
-              >
+              {{ variantLabel(variant)
+              }}<span v-if="isGround"> · {{ formatVND(variant.gia_ban) }}</span>
             </button>
           </div></template
         >
@@ -195,7 +287,11 @@ watch(() => route.params.id, load);
             <Plus :size="15" />
           </button>
         </div>
-        <p v-if="soldOut" class="notice notice-error" style="margin-top: 15px">
+        <p
+          v-if="selectedVariant && soldOut"
+          class="notice notice-error"
+          style="margin-top: 15px"
+        >
           Không đủ tồn kho cho số lượng đã chọn. Còn {{ stock || 0 }} sản phẩm.
         </p>
         <div

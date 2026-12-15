@@ -110,9 +110,11 @@ const optionSchema = {
 };
 function duplicate(res, error) {
   if (error.code === "ER_DUP_ENTRY") {
-    res.status(409).json({
-      message: "Gia tri trung lap (vi du: ma_sku). Vui long doi gia tri.",
-    });
+    res
+      .status(409)
+      .json({
+        message: "Gia tri trung lap (vi du: ma_sku). Vui long doi gia tri.",
+      });
     return true;
   }
   return false;
@@ -157,7 +159,7 @@ async function list(req, res, isAdmin) {
     !priceValid(minPrice) ||
     !priceValid(maxPrice) ||
     (minPrice !== null && maxPrice !== null && minPrice > maxPrice) ||
-    !["moi_nhat", "gia_tang", "gia_giam"].includes(sort)
+    !["moi_nhat", "gia_tang", "gia_giam", "ban_chay"].includes(sort)
   ) {
     return res
       .status(400)
@@ -210,10 +212,12 @@ async function createProduct(req, res) {
       .json({ message: "Danh muc khong ton tai hoac da an." });
   data.dang_ban ??= 1;
   const product = await model.createProduct(data);
-  return res.status(201).json({
-    message: "Da tao san pham. Hay tao bien the de hien thi ngoai cua hang.",
-    product,
-  });
+  return res
+    .status(201)
+    .json({
+      message: "Da tao san pham. Hay tao bien the de hien thi ngoai cua hang.",
+      product,
+    });
 }
 async function patchProduct(req, res) {
   const productId = intId(req.params.productId);
@@ -239,6 +243,22 @@ async function patchProduct(req, res) {
     const category = await categoryModel.getCategory(data.ma_danh_muc);
     if (!category || !category.dang_hoat_dong)
       return res.status(400).json({ message: "Danh muc khong hop le." });
+    if (
+      model.isGroundCoffee(existing) !==
+        model.isGroundCoffee({
+          ...existing,
+          ...data,
+          ten_danh_muc: category.ten_danh_muc,
+        }) &&
+      (await model.hasVariants(productId))
+    ) {
+      return res
+        .status(409)
+        .json({
+          message:
+            "Khong chuyen giua ca phe bot va loai khac khi da co bien the. Hay tao san pham moi.",
+        });
+    }
   }
   const product = await model.updateProduct(productId, data);
   return res.json({ message: "Da cap nhat san pham.", product });
@@ -270,6 +290,40 @@ function validateVariantBusiness(data, type) {
   }
   return null;
 }
+// Do xay la thuoc tinh cua SKU, khong phai tuy chon tinh phu phi cua do uong.
+function prepareGrind(data, product, current = null) {
+  if (model.isGroundCoffee(product)) {
+    // Cho phep an bien the cu chua cau hinh, de Admin co the don dep du lieu.
+    if (current && Object.keys(data).length === 1 && data.dang_ban === 0)
+      return null;
+    const grade = model.normalizeGrind(
+      own(data, "do_xay") ? data.do_xay : current?.do_xay,
+    );
+    if (!grade)
+      return "Ca phe bot bat buoc chon do xay COARSE, MEDIUM hoac FINE.";
+    data.do_xay = grade;
+    // Luu ten bien the kem do xay de gio hang va snapshot don hang hien thi dung.
+    const name = String(data.ten_bien_the ?? current?.ten_bien_the ?? "")
+      .trim()
+      .replace(/\s*[·|–—-]\s*(COARSE|MEDIUM|FINE)\s*$/i, "")
+      .trim();
+    if (!name || `${name} · ${grade}`.length > 150)
+      return "Ten bien the kem do xay phai tu 1 den 150 ky tu.";
+    data.ten_bien_the = `${name} · ${grade}`;
+  } else if (own(data, "do_xay")) {
+    // Chap nhan nhan "Nguyen hat" cu, chuan hoa thanh null; khong cho do uong/hat chon do xay.
+    if (
+      data.do_xay !== null &&
+      !["nguyen hat", "whole bean", "whole"].includes(
+        model.foldVietnamese(data.do_xay),
+      )
+    ) {
+      return "Chi ca phe bot moi duoc chon do xay.";
+    }
+    data.do_xay = null;
+  }
+  return null;
+}
 async function addVariant(req, res) {
   const productId = intId(req.params.productId);
   if (!productId)
@@ -283,7 +337,9 @@ async function addVariant(req, res) {
     "gia_ban",
   ]);
   if (error) return res.status(400).json({ message: error });
-  const businessError = validateVariantBusiness(data, product.loai_san_pham);
+  const businessError =
+    validateVariantBusiness(data, product.loai_san_pham) ||
+    prepareGrind(data, product);
   if (businessError) return res.status(400).json({ message: businessError });
   data.dang_ban ??= 1;
   try {
@@ -307,10 +363,9 @@ async function patchVariant(req, res) {
     return res.status(404).json({ message: "Khong tim thay bien the." });
   const { data, error } = clean(req.body, variantSchema);
   if (error) return res.status(400).json({ message: error });
-  const businessError = validateVariantBusiness(
-    { ...current, ...data },
-    current.loai_san_pham,
-  );
+  const businessError =
+    validateVariantBusiness({ ...current, ...data }, current.loai_san_pham) ||
+    prepareGrind(data, current, current);
   if (businessError) return res.status(400).json({ message: businessError });
   try {
     const variant = await model.updateVariant(variantId, data);
@@ -363,10 +418,12 @@ async function deleteGroup(req, res) {
     return res.status(404).json({ message: "Khong tim thay nhom." });
   const ok = await model.deleteEmptyGroup(groupId);
   if (!ok)
-    return res.status(409).json({
-      message:
-        "Nhom con gia tri tuy chon. Hay ngung su dung cac gia tri thay vi xoa.",
-    });
+    return res
+      .status(409)
+      .json({
+        message:
+          "Nhom con gia tri tuy chon. Hay ngung su dung cac gia tri thay vi xoa.",
+      });
   return res.json({ message: "Da xoa nhom tuy chon rong." });
 }
 async function addOption(req, res) {

@@ -10,6 +10,7 @@ import {
 import { getProducts, getCategories } from "../api/products";
 import { errorText } from "../api/axios";
 import ProductCard from "../components/ProductCard.vue";
+import MenuReviews from "../components/MenuReviews.vue";
 const route = useRoute();
 const router = useRouter();
 const products = ref([]);
@@ -37,7 +38,9 @@ function setParam(key, value) {
 function submitSearch() {
   setParam("search", draftSearch.value.trim());
 }
+let requestId = 0;
 async function load() {
+  const id = ++requestId;
   loading.value = true;
   error.value = "";
   try {
@@ -47,13 +50,14 @@ async function load() {
       categoryId: params.categoryId || undefined,
       type: params.type || undefined,
     });
+    if (id !== requestId) return;
     products.value = data.products || [];
     total.value = data.total || 0;
     totalPages.value = data.totalPages || 0;
   } catch (e) {
-    error.value = errorText(e);
+    if (id === requestId) error.value = errorText(e);
   } finally {
-    loading.value = false;
+    if (id === requestId) loading.value = false;
   }
 }
 onMounted(async () => {
@@ -117,7 +121,7 @@ watch(params, load);
           <input
             class="input"
             v-model="draftSearch"
-            placeholder="Tìm sản phẩm..."
+            placeholder="Tìm cà phê (có dấu hoặc không dấu)..."
             aria-label="Tìm sản phẩm"
           /><button
             class="icon-btn"
@@ -160,7 +164,7 @@ watch(params, load);
           :size="13"
           style="display: inline; vertical-align: middle"
         />
-        Menu</span
+        ĐÃ KẾT NỐI API</span
       >
     </div>
     <div v-if="loading" class="busy">Đang tải thực đơn...</div>
@@ -192,6 +196,6 @@ watch(params, load);
         Tiếp <ArrowRight :size="16" />
       </button>
     </div>
-    <div style="height: 65px"></div>
+    <MenuReviews />
   </div>
 </template>

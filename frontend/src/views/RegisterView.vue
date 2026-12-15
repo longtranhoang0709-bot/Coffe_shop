@@ -41,7 +41,7 @@ async function submit() {
 }
 </script>
 <template>
-  <div class="auth-wrap">
+  <div class="auth-wrap auth-polished">
     <div class="auth-art">
       <img
         :src="siteImages.imageFor('DANG_KY_ANH')"

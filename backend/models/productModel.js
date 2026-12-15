@@ -1,5 +1,35 @@
 const pool = require("../config/db");
 
+// Dung cung mot quy tac nhan dien ca phe bot o ca API cong khai va Admin.
+function foldVietnamese(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/đ/g, "d")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+function isGroundCoffee(product) {
+  const category = foldVietnamese(product?.ten_danh_muc);
+  return product?.loai_san_pham === "DONG_GOI" && /\bbot\b/.test(category);
+}
+function normalizeGrind(value) {
+  const key = foldVietnamese(value);
+  if (["coarse", "xay tho", "tho"].includes(key)) return "COARSE";
+  if (["medium", "xay vua", "vua", "trung binh"].includes(key)) return "MEDIUM";
+  if (["fine", "xay min", "min"].includes(key)) return "FINE";
+  return null;
+}
+// COLLATE ai/ci bo qua dau va hoa/thuong; doi rieng d gach de bao dam tim "da" = "da co dau".
+function searchColumn(column) {
+  return `REPLACE(REPLACE(LOWER(CONVERT(${column} USING utf8mb4)) COLLATE utf8mb4_bin, 'đ', 'd'), 'Đ', 'd') COLLATE utf8mb4_unicode_ci`;
+}
+function searchPattern(value) {
+  // Ky tu % va _ cua nguoi dung duoc tim theo nghia den, khong phai wildcard.
+  return `%${foldVietnamese(value).replace(/[!%_]/g, (ch) => "!" + ch)}%`;
+}
+
 const productFields = new Set([
   "ma_danh_muc",
   "ten_san_pham",
@@ -61,8 +91,11 @@ async function listProducts({
     args.push(type);
   }
   if (search) {
-    where.push("(p.ten_san_pham LIKE ? OR p.mo_ta LIKE ?)");
-    args.push(`%${search}%`, `%${search}%`);
+    const pattern = searchPattern(search);
+    where.push(
+      `(${searchColumn("p.ten_san_pham")} LIKE ? ESCAPE '!' OR ${searchColumn("p.mo_ta")} LIKE ? ESCAPE '!')`,
+    );
+    args.push(pattern, pattern);
   }
   if (minPrice !== null || maxPrice !== null) {
     const conditions = [
@@ -92,7 +125,16 @@ async function listProducts({
       ? "ORDER BY (gia_tu IS NULL) ASC, gia_tu ASC, p.ma_san_pham DESC"
       : sort === "gia_giam"
         ? "ORDER BY (gia_tu IS NULL) ASC, gia_tu DESC, p.ma_san_pham DESC"
-        : "ORDER BY p.ma_san_pham DESC";
+        : sort === "ban_chay"
+          ? `ORDER BY (SELECT COALESCE(SUM(ct.so_luong),0)
+             FROM CHI_TIET_DON_HANG ct
+             JOIN BIEN_THE_SAN_PHAM bv ON bv.ma_bien_the=ct.ma_bien_the
+             JOIN DON_HANG d ON d.ma_don_hang=ct.ma_don_hang
+             WHERE bv.ma_san_pham=p.ma_san_pham AND d.trang_thai_don='HOAN_THANH'
+               AND EXISTS (SELECT 1 FROM THANH_TOAN t WHERE t.ma_don_hang=d.ma_don_hang
+                           AND t.trang_thai_thanh_toan='THANH_CONG')) DESC,
+             p.ma_san_pham DESC`
+          : "ORDER BY p.ma_san_pham DESC";
   const sql = `
     SELECT p.ma_san_pham, p.ma_danh_muc, c.ten_danh_muc,
            p.ten_san_pham, p.loai_san_pham, p.mo_ta, p.dang_ban, p.ngay_tao,
@@ -166,9 +208,13 @@ async function getProductDetail(productId, isAdmin = false) {
       gia_tri: values.filter((v) => v.ma_nhom_tuy_chon === g.ma_nhom_tuy_chon),
     }))
     .filter((g) => isAdmin || g.gia_tri.length > 0);
+  const ground = isGroundCoffee(product);
   return {
     ...product,
-    bien_the: variants,
+    la_ca_phe_bot: ground,
+    bien_the: variants.map((v) =>
+      ground ? { ...v, do_xay: normalizeGrind(v.do_xay) || v.do_xay } : v,
+    ),
     hinh_anh: images,
     nhom_tuy_chon: options,
   };
@@ -212,9 +258,10 @@ async function hasVariants(productId) {
 
 async function getVariant(variantId) {
   const [rows] = await pool.execute(
-    `SELECT b.*, p.loai_san_pham, t.so_luong_ton, t.muc_ton_toi_thieu
+    `SELECT b.*, p.loai_san_pham, c.ten_danh_muc, t.so_luong_ton, t.muc_ton_toi_thieu
      FROM BIEN_THE_SAN_PHAM b
      JOIN SAN_PHAM p ON p.ma_san_pham = b.ma_san_pham
+     JOIN DANH_MUC c ON c.ma_danh_muc = p.ma_danh_muc
      LEFT JOIN TON_KHO_SAN_PHAM t ON t.ma_bien_the=b.ma_bien_the
      WHERE b.ma_bien_the=? LIMIT 1`,
     [variantId],
@@ -475,6 +522,9 @@ async function deleteImage(imageId) {
 }
 
 module.exports = {
+  foldVietnamese,
+  isGroundCoffee,
+  normalizeGrind,
   listProducts,
   getProductBase,
   getProductDetail,

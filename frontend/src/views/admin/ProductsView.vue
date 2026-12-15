@@ -33,15 +33,17 @@ const productForm = ref({
   mo_ta: "",
   dang_ban: true,
 });
-const variantForm = ref({
+const emptyVariant = () => ({
   ma_sku: "",
   ten_bien_the: "",
   kich_co: "",
   khoi_luong_gram: "",
   loai_hat: "",
   do_xay: "",
-  gia_ban: 0,
+  gia_ban: "",
 });
+const variantForm = ref(emptyVariant()),
+  editingVariantId = ref(null);
 const groupName = ref(""),
   optionName = ref(""),
   optionPrice = ref(0),
@@ -55,6 +57,24 @@ const variantPack = computed(
     "DONG_GOI",
 );
 
+const variantGround = computed(
+  () => variantPack.value && current.value?.la_ca_phe_bot === true,
+);
+const grindOptions = [
+  { value: "COARSE", label: "COARSE — Xay thô" },
+  { value: "MEDIUM", label: "MEDIUM — Xay vừa" },
+  { value: "FINE", label: "FINE — Xay mịn" },
+];
+function grindLabel(value) {
+  return (
+    grindOptions.find((g) => g.value === value)?.label ||
+    (value ? String(value) : "—")
+  );
+}
+function resetVariant() {
+  editingVariantId.value = null;
+  variantForm.value = emptyVariant();
+}
 function fail(e) {
   error.value = errorText(e);
 }
@@ -88,6 +108,7 @@ async function loadCategories() {
   }
 }
 function newProduct() {
+  resetVariant();
   current.value = null;
   editor.value = true;
   notice.value = "";
@@ -107,6 +128,7 @@ async function openProduct(id) {
   notice.value = "";
   try {
     const r = await api.adminProduct(id);
+    resetVariant();
     current.value = r.product;
     editor.value = true;
     productForm.value = {
@@ -175,65 +197,73 @@ async function hideCurrent() {
     saving.value = false;
   }
 }
-async function addVariant() {
-  if (!current.value) return;
+async function saveVariant() {
+  if (!current.value || saving.value) return;
   const f = variantForm.value;
+  if (
+    !f.ma_sku.trim() ||
+    !f.ten_bien_the.trim() ||
+    f.gia_ban === "" ||
+    !Number.isFinite(Number(f.gia_ban)) ||
+    Number(f.gia_ban) < 0
+  ) {
+    error.value = "Nhập SKU, tên và giá bán hợp lệ.";
+    return;
+  }
+  if (
+    variantPack.value &&
+    (!Number.isInteger(Number(f.khoi_luong_gram)) ||
+      Number(f.khoi_luong_gram) <= 0)
+  ) {
+    error.value = "Nhập khối lượng hợp lệ.";
+    return;
+  }
+  if (variantGround.value && !grindOptions.some((g) => g.value === f.do_xay)) {
+    error.value = "Vui lòng chọn độ xay.";
+    return;
+  }
   const p = {
     ma_sku: f.ma_sku.trim(),
     ten_bien_the: f.ten_bien_the.trim(),
     gia_ban: Number(f.gia_ban),
-    dang_ban: true,
+    kich_co: variantPack.value ? null : f.kich_co.trim() || null,
+    khoi_luong_gram: variantPack.value ? Number(f.khoi_luong_gram) : null,
+    loai_hat: variantPack.value ? f.loai_hat.trim() || null : null,
+    do_xay: variantGround.value ? f.do_xay : null,
   };
-  if (variantPack.value) {
-    p.khoi_luong_gram = Number(f.khoi_luong_gram);
-    if (f.loai_hat.trim()) p.loai_hat = f.loai_hat.trim();
-    if (f.do_xay.trim()) p.do_xay = f.do_xay.trim();
-  } else {
-    if (f.kich_co.trim()) p.kich_co = f.kich_co.trim();
-  }
+  const id = editingVariantId.value;
   saving.value = true;
+  error.value = "";
   try {
-    await api.createVariant(current.value.ma_san_pham, p);
-    variantForm.value = {
-      ma_sku: "",
-      ten_bien_the: "",
-      kich_co: "",
-      khoi_luong_gram: "",
-      loai_hat: "",
-      do_xay: "",
-      gia_ban: 0,
-    };
+    if (id) await api.updateVariant(id, p);
+    else
+      await api.createVariant(current.value.ma_san_pham, {
+        ...p,
+        dang_ban: true,
+      });
+    resetVariant();
     await refreshCurrent();
-    success("Đã thêm biến thể.");
+    success(id ? "Đã sửa biến thể." : "Đã thêm biến thể.");
   } catch (e) {
     fail(e);
   } finally {
     saving.value = false;
   }
 }
-async function editVariant(v) {
-  const name = window.prompt("Tên biến thể", v.ten_bien_the);
-  if (name === null) return;
-  const raw = window.prompt("Giá bán (VND)", String(v.gia_ban));
-  if (raw === null) return;
-  const price = Number(raw);
-  if (!Number.isFinite(price) || price < 0) {
-    error.value = "Giá bán không hợp lệ.";
-    return;
-  }
-  saving.value = true;
-  try {
-    await api.updateVariant(v.ma_bien_the, {
-      ten_bien_the: name,
-      gia_ban: price,
-    });
-    await refreshCurrent();
-    success("Đã sửa biến thể.");
-  } catch (e) {
-    fail(e);
-  } finally {
-    saving.value = false;
-  }
+function editVariant(v) {
+  editingVariantId.value = v.ma_bien_the;
+  variantForm.value = {
+    ma_sku: v.ma_sku,
+    ten_bien_the: v.ten_bien_the.replace(
+      /\s*[·|–—-]\s*(COARSE|MEDIUM|FINE)\s*$/i,
+      "",
+    ),
+    kich_co: v.kich_co || "",
+    khoi_luong_gram: v.khoi_luong_gram ?? "",
+    loai_hat: v.loai_hat || "",
+    do_xay: grindOptions.some((g) => g.value === v.do_xay) ? v.do_xay : "",
+    gia_ban: Number(v.gia_ban),
+  };
 }
 async function toggleVariant(v) {
   if (v.dang_ban && !window.confirm("Ngừng bán biến thể này?")) return;
@@ -374,6 +404,7 @@ async function actionImage(kind, id) {
   }
 }
 function closeEditor() {
+  resetVariant();
   editor.value = false;
   current.value = null;
   error.value = "";
@@ -552,7 +583,9 @@ onMounted(async () => {
         <section class="admin-panel admin-form-panel">
           <div class="admin-section-heading">
             <h2>Biến thể & giá</h2>
-            <span>Size / Trọng lượng</span>
+            <span>{{
+              variantGround ? "Khối lượng / Độ xay" : "Size / Trọng lượng"
+            }}</span>
           </div>
           <div class="admin-table-wrap">
             <table class="admin-table">
@@ -561,6 +594,7 @@ onMounted(async () => {
                   <th>SKU</th>
                   <th>Tên</th>
                   <th>Quy cách</th>
+                  <th v-if="variantGround">Độ xay</th>
                   <th>Giá</th>
                   <th>Trạng thái</th>
                   <th></th>
@@ -577,67 +611,119 @@ onMounted(async () => {
                         : v.kich_co || "–"
                     }}
                   </td>
+                  <td v-if="variantGround">{{ grindLabel(v.do_xay) }}</td>
                   <td>{{ formatVND(v.gia_ban) }}</td>
                   <td>{{ v.dang_ban ? "Đang bán" : "Đã ẩn" }}</td>
                   <td>
-                    <button class="admin-link" @click="editVariant(v)">
+                    <button
+                      type="button"
+                      class="admin-link"
+                      :disabled="saving"
+                      @click="editVariant(v)"
+                    >
                       Sửa
                     </button>
                     ·
-                    <button class="admin-link" @click="toggleVariant(v)">
+                    <button
+                      type="button"
+                      class="admin-link"
+                      :disabled="saving"
+                      @click="toggleVariant(v)"
+                    >
                       {{ v.dang_ban ? "Ẩn" : "Bật" }}
                     </button>
                   </td>
                 </tr>
                 <tr v-if="!current.bien_the?.length">
-                  <td colspan="6" class="admin-empty">
+                  <td :colspan="variantGround ? 7 : 6" class="admin-empty">
                     Chưa có biến thể. Cần tạo để bán hàng.
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <form class="admin-inline-form" @submit.prevent="addVariant">
-            <input
-              v-model="variantForm.ma_sku"
-              placeholder="SKU duy nhất"
-              required
-            /><input
-              v-model="variantForm.ten_bien_the"
-              placeholder="Tên biến thể"
-              required
-            /><input
-              v-if="!variantPack"
-              v-model="variantForm.kich_co"
-              placeholder="Size (S/M/L)"
-            /><input
-              v-else
-              v-model.number="variantForm.khoi_luong_gram"
-              type="number"
-              min="1"
-              placeholder="Khối lượng (g)"
-              required
-            /><input
-              v-if="variantPack"
-              v-model="variantForm.loai_hat"
-              placeholder="Loại hạt"
-            /><input
-              v-if="variantPack"
-              v-model="variantForm.do_xay"
-              placeholder="Độ xay"
-            /><input
-              v-model.number="variantForm.gia_ban"
-              type="number"
-              min="0"
-              placeholder="Giá bán"
-              required
-            /><button class="admin-btn dark" :disabled="saving">
-              Thêm biến thể
-            </button>
+          <p v-if="variantGround" class="admin-hint">
+            Mỗi khối lượng có thể tạo 3 biến thể COARSE, MEDIUM, FINE, với SKU,
+            giá và tồn kho riêng.
+          </p>
+          <form
+            class="admin-form-grid"
+            style="margin-top: 20px"
+            @submit.prevent="saveVariant"
+          >
+            <label
+              >SKU<input
+                v-model="variantForm.ma_sku"
+                maxlength="50"
+                placeholder="SKU duy nhất"
+                required
+            /></label>
+            <label
+              >Tên biến thể<input
+                v-model="variantForm.ten_bien_the"
+                :maxlength="variantGround ? 141 : 150"
+                placeholder="Ví dụ: Gói 250g"
+                required
+            /></label>
+            <label v-if="!variantPack"
+              >Kích cỡ<input
+                v-model="variantForm.kich_co"
+                maxlength="50"
+                placeholder="S/M/L"
+            /></label>
+            <label v-else
+              >Khối lượng (g)<input
+                v-model.number="variantForm.khoi_luong_gram"
+                type="number"
+                min="1"
+                step="1"
+                required
+            /></label>
+            <label v-if="variantPack"
+              >Loại hạt<input
+                v-model="variantForm.loai_hat"
+                maxlength="100"
+                placeholder="Arabica, Robusta..."
+            /></label>
+            <label v-if="variantGround"
+              >Độ xay<select v-model="variantForm.do_xay" required>
+                <option disabled value="">Chọn độ xay</option>
+                <option
+                  v-for="g in grindOptions"
+                  :key="g.value"
+                  :value="g.value"
+                >
+                  {{ g.label }}
+                </option>
+              </select></label
+            >
+            <label
+              >Giá bán (đ)<input
+                v-model.number="variantForm.gia_ban"
+                type="number"
+                min="0"
+                step="1"
+                required
+            /></label>
+            <div class="admin-actions admin-span" style="margin-top: 0">
+              <button class="admin-btn dark" :disabled="saving">
+                {{
+                  editingVariantId ? "Lưu biến thể" : "Thêm biến thể"
+                }}</button
+              ><button
+                v-if="editingVariantId"
+                type="button"
+                class="admin-btn outline"
+                :disabled="saving"
+                @click="resetVariant"
+              >
+                Hủy sửa
+              </button>
+            </div>
           </form>
           <p v-if="variantPack" class="admin-hint">
-            Biến thể cà phê đóng gói được tạo với tồn kho 0; cập nhật tại trang
-            Tồn kho.
+            Biến thể cà phê đóng gói mới có tồn kho 0. Cập nhật số lượng tại
+            trang Tồn kho. Đổi độ xay chỉ khi tồn kho thực tế tương ứng.
           </p>
         </section>
         <section v-if="!variantPack" class="admin-panel admin-form-panel">
@@ -708,13 +794,13 @@ onMounted(async () => {
                 </option></select
               ><input
                 v-model="optionName"
-                placeholder="Tên tùy chọn"
+                placeholder="Tên tùy chọn. VD: Không đường, ít đường, nhiều đường"
                 required
               /><input
                 v-model.number="optionPrice"
                 type="number"
                 min="0"
-                placeholder="Phụ phí"
+                placeholder="Phụ phí. VD: 0, 5000, 10000"
               /><button class="admin-btn outline">Thêm lựa chọn</button>
             </form>
           </div>

@@ -34,7 +34,12 @@ api.interceptors.response.use(
     if (
       error.response?.status === 401 &&
       protectedCall &&
-      !["/auth/login", "/auth/register"].includes(url)
+      ![
+        "/auth/login",
+        "/auth/register",
+        "/auth/forgot-password",
+        "/auth/reset-password",
+      ].includes(url)
     ) {
       localStorage.removeItem("accessToken");
       window.dispatchEvent(new Event("coffeShop:session-expired"));

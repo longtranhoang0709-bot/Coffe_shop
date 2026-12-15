@@ -25,6 +25,7 @@ const promotionRoutes = require("./routes/promotionRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const reportRoutes = require("./routes/reportRoutes");
 const siteImageRoutes = require("./routes/siteImageRoutes");
+const reviewRoutes = require('./routes/reviewRoutes');
 
 // Cau hinh cho phep frontend ket noi
 app.use(
@@ -51,7 +52,7 @@ app.use("/api/shipping", shippingRoutes);
 app.use("/api/promotions", promotionRoutes);
 app.use("/api/payment", paymentRoutes);
 app.use("/api/reports", reportRoutes);
-
+app.use('/api/reviews', reviewRoutes);
 
 // Cau hinh cho phep truy cap anh san pham tu frontend
 app.use(

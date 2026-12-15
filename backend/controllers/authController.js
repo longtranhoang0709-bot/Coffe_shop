@@ -60,13 +60,17 @@ const JWT_AUDIENCE = "coffeShop-web";
 
 function signAccessToken(user) {
   // Chi luu ID vao token. Vai tro duoc doc lai tu DB tai moi request bao ve.
-  return jwt.sign({}, process.env.JWT_ACCESS_SECRET, {
-    algorithm: "HS256",
-    subject: String(user.ma_nguoi_dung),
-    issuer: JWT_ISSUER,
-    audience: JWT_AUDIENCE,
-    expiresIn: "15m",
-  });
+  return jwt.sign(
+    { ver: Number(user.auth_version || 0) },
+    process.env.JWT_ACCESS_SECRET,
+    {
+      algorithm: "HS256",
+      subject: String(user.ma_nguoi_dung),
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+      expiresIn: "15m",
+    },
+  );
 }
 
 function publicUser(user) {
@@ -165,4 +169,4 @@ function me(req, res) {
   return res.json({ user: req.user });
 }
 
-module.exports = { register, login, me };
+module.exports = { register, login, me, signAccessToken, publicUser };

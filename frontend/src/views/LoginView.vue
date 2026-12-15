@@ -14,27 +14,35 @@ const email = ref(""),
   cart = useCartStore(),
   route = useRoute(),
   router = useRouter();
+async function finish(user) {
+  cart.reset();
+  try {
+    await cart.refresh();
+  } catch {}
+  const redirect =
+    typeof route.query.redirect === "string" &&
+    route.query.redirect.startsWith("/") &&
+    !route.query.redirect.startsWith("//") &&
+    !route.query.redirect.includes("\\")
+      ? route.query.redirect
+      : null;
+  router.replace(
+    redirect ||
+      (user.vai_tro === "ADMIN"
+        ? "/admin"
+        : user.vai_tro === "STAFF"
+          ? "/staff/orders"
+          : "/"),
+  );
+}
 async function submit() {
   try {
-    const user = await auth.login(email.value, password.value);
-    cart.reset();
-    try {
-      await cart.refresh();
-    } catch {}
-    const redirect =
-      typeof route.query.redirect === "string" &&
-      route.query.redirect.startsWith("/") &&
-      !route.query.redirect.startsWith("//")
-        ? route.query.redirect
-        : null;
-    router.replace(redirect || (user.vai_tro === "ADMIN" ? "/admin" : "/"));
-  } catch {
-    /* error hien o form */
-  }
+    await finish(await auth.login(email.value, password.value));
+  } catch {}
 }
 </script>
 <template>
-  <div class="auth-wrap">
+  <div class="auth-wrap auth-polished">
     <div class="auth-art">
       <img
         :src="siteImages.imageFor('DANG_NHAP_ANH')"
@@ -51,6 +59,13 @@ async function submit() {
           style="margin: 15px 0"
         >
           Đăng ký thành công. Hãy đăng nhập bằng tài khoản vừa tạo.
+        </div>
+        <div
+          v-if="route.query.reset"
+          class="notice notice-success"
+          role="status"
+        >
+          Đổi mật khẩu thành công. Hãy đăng nhập lại.
         </div>
         <p>
           Đăng nhập để quản lý tài khoản và những lựa chọn cà phê yêu thích.
@@ -103,13 +118,12 @@ async function submit() {
             <ArrowRight :size="17" />
           </button>
         </form>
+        <div class="auth-recovery-link">
+          <RouterLink to="/forgot-password">Quên mật khẩu?</RouterLink>
+        </div>
         <p class="auth-bottom">
           Chưa có tài khoản?
           <RouterLink to="/register">Đăng ký ngay</RouterLink>
-        </p>
-        <p class="auth-bottom" style="line-height: 1.7">
-          Quên mật khẩu? Tính năng đặt lại qua email sẽ được kết nối khi có API
-          tương ứng; hiện tại chưa khả dụng.
         </p>
       </div>
     </div>

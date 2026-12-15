@@ -132,8 +132,8 @@ async function restore(row) {
         <div class="admin-eyebrow">WEBSITE CONTENT / MEDIA</div>
         <h1>Hình ảnh & banner</h1>
         <p>
-          Ảnh mới sẽ phủ kín khung trên website. Nên chọn ảnh ngang, chủ thể ở
-          giữa để tránh bị cắt khi hiển thị.
+          Ảnh xem trước giữ tỷ lệ gốc. Banner nên dùng ảnh ngang 16:9, danh mục
+          3:2; ảnh đăng nhập và đăng ký hiển thị theo tỷ lệ gốc.
         </p>
       </div>
       <a
