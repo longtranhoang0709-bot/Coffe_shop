@@ -11,6 +11,7 @@ import {
 } from "lucide-vue-next";
 import {
   getMyPaymentStatus,
+  syncVnpayPayment,
   verifyVnpayReturn,
   getPaymentContext,
   startVnpayPayment,
@@ -18,7 +19,6 @@ import {
   setPaymentContext,
   toSafeSandboxUrl,
 } from "../api/payment";
-import { lookupGuestOrder } from "../api/order";
 import { useAuthStore } from "../stores/auth";
 import { errorText } from "../api/axios";
 import { formatVND } from "../format";
@@ -34,6 +34,7 @@ const startError = ref(
   sessionStorage.getItem("coffeShopPaymentStartError") || "",
 );
 const error = ref("");
+const syncNote = ref("");
 sessionStorage.removeItem("coffeShopPaymentStartError");
 const returnQuery = window.location.search;
 const fromVnpay = computed(() => returnQuery.includes("vnp_SecureHash="));
@@ -54,6 +55,11 @@ const isFailed = computed(
 );
 
 async function refreshStatus() {
+  if (checking.value || verifying.value) return;
+  if (fromVnpay.value && !verification.value) {
+    await verifyReturn();
+    if (!verification.value) return;
+  }
   error.value = "";
   checking.value = true;
   try {
@@ -63,17 +69,20 @@ async function refreshStatus() {
       throw new Error(
         "Chưa có thông tin đơn cần tra cứu. Hãy mở Đơn hàng của tôi hoặc Tra cứu đơn khách.",
       );
-    if (auth.loggedIn && !data.isGuest) {
-      status.value = await getMyPaymentStatus(data.ma_don_hang);
-    } else if (data.ma_don && data.sdt_nguoi_nhan) {
-      status.value = await lookupGuestOrder({
-        ma_don: data.ma_don,
-        sdt_nguoi_nhan: data.sdt_nguoi_nhan,
-      });
-    } else {
+    if (!data.isGuest && !auth.loggedIn)
       throw new Error(
-        "Vui lòng đăng nhập để xem trạng thái giao dịch, hoặc tra cứu bằng mã đơn và số điện thoại.",
+        "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại rồi mở đơn hàng của bạn.",
       );
+    const identity = paymentIdentity(data, !data.isGuest, data.sdt_nguoi_nhan);
+    // Doc trang thai da luu truoc, neu QUERYDR loi van hien duoc ket qua IPN da co.
+    if (!data.isGuest)
+      status.value = await getMyPaymentStatus(data.ma_don_hang);
+    if (
+      !status.value ||
+      status.value.trang_thai_thanh_toan === "CHUA_THANH_TOAN"
+    ) {
+      status.value = await syncVnpayPayment(identity);
+      syncNote.value = status.value.ghi_chu || "";
     }
   } catch (e) {
     error.value = e.response ? errorText(e) : e.message;
@@ -132,7 +141,7 @@ async function retryPayment() {
 }
 onMounted(async () => {
   await verifyReturn();
-  // Khong cap nhat trang thai khi chi co Return - chi doc CSDL da cap nhat tu IPN.
+  // Return chi xac minh chu ky; backend sync se truy van VNPay de doi soat.
   if (!fromVnpay.value || verification.value) await refreshStatus();
 });
 </script>
@@ -158,8 +167,8 @@ onMounted(async () => {
         hàng hoặc quán để đối soát.
       </p>
       <p v-else class="cs34-muted">
-        Trang quay lại từ VNPay không tự xác nhận thành công. Quán chỉ cập nhật
-        khi nhận được IPN có chữ ký hợp lệ.
+        Trang quay lại từ VNPay không tự xác nhận thành công. Backend đối soát
+        qua IPN hoặc truy vấn trực tiếp VNPay có chữ ký hợp lệ.
       </p>
       <div
         v-if="startError"
@@ -169,6 +178,7 @@ onMounted(async () => {
         Không mở được cổng thanh toán: {{ startError }}. Đơn đã được tạo; không
         đặt lại đơn mới.
       </div>
+      <p v-if="syncNote" class="cs34-muted">{{ syncNote }}</p>
       <div v-if="error" class="notice notice-error cs34-response" role="alert">
         {{ error }}
       </div>
@@ -176,7 +186,7 @@ onMounted(async () => {
         {{
           verifying
             ? "Đang kiểm tra chữ ký trả về..."
-            : "Đang lấy trạng thái mới nhất từ MySQL..."
+            : "Đang kiểm tra trạng thái giao dịch..."
         }}
       </div>
       <div class="cs34-payment-details">
@@ -236,9 +246,9 @@ onMounted(async () => {
         /></RouterLink>
       </div>
       <p class="cs34-footnote">
-        Sandbox: để VNPay gọi IPN vào Backend khi đang phát triển trên máy cá
-        nhân, bạn cần cấu hình một endpoint HTTPS công khai theo hướng dẫn chính
-        thức của VNPay.
+        Sandbox: nút Kiểm tra lại sẽ yêu cầu Backend đối soát trực tiếp với
+        VNPay. Khi triển khai website, cấu hình IPN HTTPS công khai để tự động
+        nhận thông báo.
       </p>
     </div>
   </div>

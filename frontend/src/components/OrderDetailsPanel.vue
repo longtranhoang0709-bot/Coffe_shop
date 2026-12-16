@@ -16,7 +16,11 @@ const cancelable = computed(
   () =>
     props.order?.trang_thai_don === "CHO_XAC_NHAN" &&
     payment.value !== "THANH_CONG" &&
-    !(props.order?.phuong_thuc === "VNPAY" && props.order?.ma_giao_dich_vnpay),
+    !(
+      props.order?.phuong_thuc === "VNPAY" &&
+      props.order?.ma_giao_dich_vnpay &&
+      payment.value === "CHUA_THANH_TOAN"
+    ),
 );
 const payable = computed(
   () =>

@@ -50,7 +50,7 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/inventory", inventoryRoutes);
 app.use("/api/shipping", shippingRoutes);
 app.use("/api/promotions", promotionRoutes);
-app.use("/api/payment", paymentRoutes);
+app.use("/api/payments", paymentRoutes);
 app.use("/api/reports", reportRoutes);
 app.use('/api/reviews', reviewRoutes);
 

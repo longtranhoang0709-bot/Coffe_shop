@@ -52,6 +52,16 @@ async function cancel() {
     busy.value = false;
   }
 }
+function checkPayment() {
+  if (!order.value) return;
+  setPaymentContext(
+    order.value,
+    order.value.sdt_nguoi_nhan,
+    order.value.ma_giao_dich_vnpay || null,
+    false,
+  );
+  router.push({ name: "payment-result" });
+}
 async function pay() {
   if (!order.value || !auth.loggedIn) return;
   busy.value = true;
@@ -95,6 +105,19 @@ watch(() => route.params.id, load);
           <RefreshCw :size="15" /> LÀM MỚI TRẠNG THÁI
         </button>
       </div>
+      <button
+        v-if="
+          order.phuong_thuc === 'VNPAY' &&
+          order.trang_thai_thanh_toan === 'CHUA_THANH_TOAN' &&
+          order.ma_giao_dich_vnpay
+        "
+        type="button"
+        class="btn btn-light"
+        :disabled="busy"
+        @click="checkPayment"
+      >
+        <RefreshCw :size="15" /> ĐỐI SOÁT VNPAY
+      </button>
       <OrderDetailsPanel
         :order="order"
         :busy="busy"

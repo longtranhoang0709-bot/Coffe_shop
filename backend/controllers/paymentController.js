@@ -63,7 +63,7 @@ function returnPage(req, res) {
       ma_phan_hoi: check.params.vnp_ResponseCode,
       trang_thai_vnpay: check.params.vnp_TransactionStatus,
       message:
-        "Day la ket qua hien thi tu VNPay. Trang thai trong CSDL CHI duoc cap nhat qua IPN da xac minh; hay kiem tra API trang thai.",
+        "Day la ket qua hien thi tu VNPay. Trang thai trong CSDL CHI duoc cap nhat qua IPN hoac QUERYDR da xac minh; hay kiem tra API trang thai.",
     });
   } catch (e) {
     return res
@@ -82,4 +82,28 @@ async function status(req, res, next) {
     return sendError(e, res, next);
   }
 }
-module.exports = { create, ipn, returnPage, status };
+async function sync(req, res, next) {
+  try {
+    res.set("Cache-Control", "no-store");
+    return res.json(
+      await model.syncPayment(getIdentity(req), vnpay.clientIp(req)),
+    );
+  } catch (e) {
+    return sendError(e, res, next);
+  }
+}
+function health(req, res) {
+  res.set("Cache-Control", "no-store");
+  try {
+    vnpay.config();
+    return res.json({ configured: true, mode: "sandbox", querydr: true });
+  } catch (e) {
+    return res
+      .status(503)
+      .json({
+        configured: false,
+        message: "Chua cau hinh VNPay Sandbox hop le.",
+      });
+  }
+}
+module.exports = { create, ipn, returnPage, status, sync, health };

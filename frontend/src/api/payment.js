@@ -22,8 +22,9 @@ export const verifyVnpayReturn = (rawQuery) => {
 export function toSafeSandboxUrl(value) {
   const u = new URL(value);
   if (
-    u.protocol !== "https:" ||
-    u.hostname !== "sandbox.vnpayment.vn" ||
+    u.origin !== "https://sandbox.vnpaytest.vn" ||
+    u.username ||
+    u.password ||
     u.pathname !== "/paymentv2/vpcpay.html"
   ) {
     throw new Error("Địa chỉ cổng thanh toán không hợp lệ.");
@@ -62,3 +63,12 @@ export const getPaymentContext = () => {
     return null;
   }
 };
+
+// Yeu cau backend truy van truc tiep VNPay, khong tu cap nhat tu trinh duyet.
+export const syncVnpayPayment = (payload) =>
+  api
+    .post("/payments/vnpay/sync", payload, { timeout: 15000 })
+    .then((r) => r.data);
+
+export const checkVnpayConfig = () =>
+  api.get("/payments/vnpay/health").then((r) => r.data);

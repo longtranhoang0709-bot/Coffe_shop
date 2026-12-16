@@ -9,7 +9,8 @@ function strictId(v) {
   return Number.isSafeInteger(v) && v > 0;
 }
 
-async function getPendingOrder(conn, identity) {
+async function getPendingOrder(conn, identity, lock = true) {
+  const suffix = lock ? " FOR UPDATE" : "";
   let rows;
   if (identity.userId) {
     if (!strictId(identity.ma_don_hang))
@@ -18,7 +19,7 @@ async function getPendingOrder(conn, identity) {
       `SELECT d.ma_don_hang,d.ma_don,d.ma_nguoi_dung,d.trang_thai_don,d.tong_tien,
        t.ma_thanh_toan,t.phuong_thuc,t.trang_thai_thanh_toan,t.ma_giao_dich_vnpay,t.so_tien
        FROM DON_HANG d JOIN THANH_TOAN t ON t.ma_don_hang=d.ma_don_hang
-       WHERE d.ma_don_hang=? AND d.ma_nguoi_dung=? FOR UPDATE`,
+       WHERE d.ma_don_hang=? AND d.ma_nguoi_dung=?${suffix}`,
       [identity.ma_don_hang, identity.userId],
     );
   } else {
@@ -36,7 +37,7 @@ async function getPendingOrder(conn, identity) {
       `SELECT d.ma_don_hang,d.ma_don,d.ma_nguoi_dung,d.trang_thai_don,d.tong_tien,
        t.ma_thanh_toan,t.phuong_thuc,t.trang_thai_thanh_toan,t.ma_giao_dich_vnpay,t.so_tien
        FROM DON_HANG d JOIN THANH_TOAN t ON t.ma_don_hang=d.ma_don_hang
-       WHERE d.ma_don=? AND d.sdt_nguoi_nhan=? AND d.ma_nguoi_dung IS NULL FOR UPDATE`,
+       WHERE d.ma_don=? AND d.sdt_nguoi_nhan=? AND d.ma_nguoi_dung IS NULL${suffix}`,
       [identity.ma_don, identity.sdt_nguoi_nhan],
     );
   }
@@ -65,7 +66,7 @@ async function startPayment(identity, ip) {
     }
     const ref = order.ma_giao_dich_vnpay || vnpay.makeTxnRef(order.ma_don_hang);
     const parsed = vnpay.readTxnRef(ref);
-    if (parsed.orderId !== order.ma_don_hang)
+    if (parsed.orderId !== Number(order.ma_don_hang))
       throw vnpay.invalid("Ma giao dich khong khop don hang.", 409);
     const result = vnpay.createPaymentUrl({
       orderCode: order.ma_don,
@@ -88,7 +89,7 @@ async function startPayment(identity, ip) {
       paymentUrl: result.paymentUrl,
       het_han_luc: result.expireAt,
       ghi_chu:
-        "Mo paymentUrl trong trinh duyet. Chi IPN hop le moi cap nhat THANH_CONG.",
+        "Mo paymentUrl trong trinh duyet. IPN hoac QUERYDR da xac minh moi cap nhat THANH_CONG.",
     };
   } catch (e) {
     await conn.rollback();
@@ -149,6 +150,13 @@ async function applyIpn(params) {
     }
     const success =
       params.vnp_ResponseCode === "00" && params.vnp_TransactionStatus === "00";
+    // 01,04,07 ... khong phai that bai cuoi cung. Khong cho huy/hoan kho som.
+    const failure =
+      params.vnp_TransactionStatus === "02" && params.vnp_ResponseCode !== "07";
+    if (!success && !failure) {
+      await conn.rollback();
+      return { RspCode: "99", Message: "Pending or requires reconciliation" };
+    }
     if (success && !/^\d{1,20}$/.test(params.vnp_TransactionNo || "")) {
       await conn.rollback();
       return { RspCode: "99", Message: "Missing transaction number" };
@@ -185,4 +193,62 @@ async function findStatus(userId, orderId) {
   if (!rows.length) notFound();
   return rows[0];
 }
-module.exports = { startPayment, applyIpn, findStatus };
+function publicStatus(row, note) {
+  return {
+    ma_don_hang: row.ma_don_hang,
+    ma_don: row.ma_don,
+    trang_thai_don: row.trang_thai_don,
+    phuong_thuc: row.phuong_thuc,
+    trang_thai_thanh_toan: row.trang_thai_thanh_toan,
+    so_tien: row.so_tien,
+    ma_tham_chieu: row.ma_giao_dich_vnpay,
+    ghi_chu: note,
+  };
+}
+async function syncPayment(identity, ip) {
+  // Xac minh chu don truoc khi goi VNPay. Khong giu khoa DB trong luc goi mang.
+  const row = await getPendingOrder(pool, identity, false);
+  if (row.phuong_thuc !== "VNPAY")
+    throw vnpay.invalid("Don nay khong su dung VNPay.", 409);
+  if (row.trang_thai_thanh_toan !== "CHUA_THANH_TOAN")
+    return publicStatus(row, "Da co ket qua thanh toan.");
+  if (!row.ma_giao_dich_vnpay)
+    return publicStatus(row, "Chua tao link thanh toan.");
+  if (row.trang_thai_don === "DA_HUY")
+    return publicStatus(row, "Don da huy; lien he quan neu can doi soat.");
+  const ref = vnpay.readTxnRef(row.ma_giao_dich_vnpay);
+  if (ref.orderId !== Number(row.ma_don_hang))
+    throw vnpay.invalid("Ma giao dich khong khop don hang.", 409);
+  const data = await vnpay.queryTransaction({
+    txnRef: row.ma_giao_dich_vnpay,
+    orderCode: row.ma_don,
+    ip,
+  });
+  const code = String(data.vnp_ResponseCode ?? "");
+  if (code !== "00")
+    return publicStatus(
+      await getPendingOrder(pool, identity, false),
+      `VNPay querydr: ${code || "unknown"}. Chua the ket luan ket qua, vui long kiem tra lai.`,
+    );
+  // ResponseCode=00 cua querydr chi la truy van thanh cong, KHONG phai thanh toan thanh cong.
+  const state = String(data.vnp_TransactionStatus ?? "");
+  if (!["00", "02"].includes(state))
+    return publicStatus(
+      await getPendingOrder(pool, identity, false),
+      `VNPay: ${state}. Giao dich dang xu ly hoac can doi soat.`,
+    );
+  if (String(data.vnp_TransactionType) !== "01")
+    throw vnpay.invalid("Phan hoi khong phai giao dich thanh toan.", 502);
+  const outcome = await applyIpn({
+    ...data,
+    vnp_Amount: String(data.vnp_Amount),
+    vnp_ResponseCode: state === "00" ? "00" : "99",
+    vnp_TransactionStatus: state,
+    vnp_TransactionNo: String(data.vnp_TransactionNo ?? ""),
+  });
+  const latest = await getPendingOrder(pool, identity, false);
+  if (!["00", "02"].includes(outcome.RspCode))
+    throw vnpay.invalid("Khong the ghi nhan ket qua: " + outcome.Message, 409);
+  return publicStatus(latest, "Da doi soat truc tiep voi VNPay.");
+}
+module.exports = { startPayment, applyIpn, findStatus, syncPayment };

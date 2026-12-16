@@ -22,6 +22,7 @@ import {
 } from "../api/shipping";
 import { previewOrder, createOrder } from "../api/order";
 import {
+  checkVnpayConfig,
   startVnpayPayment,
   paymentIdentity,
   setPaymentContext,
@@ -364,7 +365,7 @@ async function load() {
     if (result[3].status === "fulfilled") mapConfig.value = result[3].value;
     else
       mapMessage.value =
-        "Chưa tải được cấu hình bản đồ. Vui lòng kiểm tra Backend.";
+        "Chưa tải được cấu hình bản đồ.";
   } finally {
     initializing.value = false;
   }
@@ -389,6 +390,7 @@ async function getQuote() {
   }
 }
 async function submit() {
+  if (busy.value || quoting.value) return;
   const issue = validate(true);
   if (issue) {
     error.value = issue;
@@ -401,10 +403,21 @@ async function submit() {
   busy.value = true;
   error.value = "";
   try {
+    const phone = displayedPhone.value.trim();
+    const loggedIn = auth.loggedIn;
+    const selectedPayment = paymentMethod.value;
+    if (selectedPayment === "VNPAY") {
+      const total = Number(quote.value.tong_tien);
+      if (!Number.isSafeInteger(total) || total < 5000 || total > 1000000000)
+        throw new Error(
+          "VNPay yêu cầu tổng tiền nguyên VND từ 5.000 đến 1.000.000.000 đồng.",
+        );
+      await checkVnpayConfig();
+    }
     // Backend tu tinh lai gia, phi giao va ton kho trong transaction.
     const order = await createOrder({
       ...draft(),
-      phuong_thuc: paymentMethod.value,
+      phuong_thuc: selectedPayment,
     });
     sessionStorage.setItem(
       "coffeShopLastOrder",
@@ -415,28 +428,18 @@ async function submit() {
         trang_thai_don: order.trang_thai_don,
         phuong_thuc: order.phuong_thuc,
         trang_thai_thanh_toan: order.trang_thai_thanh_toan,
-        sdt_nguoi_nhan: displayedPhone.value.trim(),
+        sdt_nguoi_nhan: phone,
       }),
     );
     cart.reset();
-    if (paymentMethod.value === "VNPAY") {
+    if (selectedPayment === "VNPAY") {
       // Da tao don -> KHONG tao lai don neu VNPay tam thoi loi.
-      setPaymentContext(
-        order,
-        displayedPhone.value.trim(),
-        null,
-        !auth.loggedIn,
-      );
+      setPaymentContext(order, phone, null, !loggedIn);
       try {
         const payment = await startVnpayPayment(
-          paymentIdentity(order, auth.loggedIn, displayedPhone.value.trim()),
+          paymentIdentity(order, loggedIn, phone),
         );
-        setPaymentContext(
-          order,
-          displayedPhone.value.trim(),
-          payment.ma_tham_chieu,
-          !auth.loggedIn,
-        );
+        setPaymentContext(order, phone, payment.ma_tham_chieu, !loggedIn);
         window.location.assign(toSafeSandboxUrl(payment.paymentUrl));
       } catch (payError) {
         // Chuyen toi trang cho thanh toan de nguoi dung thu mo lai link cho CUNG don.
@@ -451,7 +454,7 @@ async function submit() {
     }
   } catch (e) {
     quote.value = null;
-    error.value = errorText(e);
+    error.value = e.response ? errorText(e) : e.message;
   } finally {
     busy.value = false;
   }
@@ -848,7 +851,7 @@ async function submit() {
           ><strong>{{ quote ? formatVND(quote.tong_tien) : "—" }}</strong>
         </div>
         <p v-if="quote" class="notice notice-success checkout-quote-success">
-          <ShieldCheck :size="17" /> Tổng tiền đã được Backend kiểm tra. Giá sẽ
+          <ShieldCheck :size="17" /> Tổng tiền đã được kiểm tra. Giá sẽ
           được kiểm tra lại lúc đặt.
         </p>
         <button

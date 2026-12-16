@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import { ArrowRight, Search, RefreshCw } from "lucide-vue-next";
 import { cancelGuestOrder, lookupGuestOrder } from "../api/order";
 import {
@@ -11,6 +11,7 @@ import {
 import { errorText } from "../api/axios";
 import OrderDetailsPanel from "../components/OrderDetailsPanel.vue";
 
+const router = useRouter();
 const code = ref("");
 const phone = ref("");
 const order = ref(null);
@@ -55,6 +56,16 @@ async function cancel() {
   } finally {
     busy.value = false;
   }
+}
+function checkPayment() {
+  if (!order.value) return;
+  setPaymentContext(
+    order.value,
+    phone.value.trim(),
+    order.value.ma_giao_dich_vnpay || null,
+    true,
+  );
+  router.push({ name: "payment-result" });
 }
 async function pay() {
   if (!order.value) return;
@@ -143,6 +154,19 @@ async function pay() {
           <RefreshCw :size="15" /> LÀM MỚI
         </button>
       </div>
+      <button
+        v-if="
+          order.phuong_thuc === 'VNPAY' &&
+          order.trang_thai_thanh_toan === 'CHUA_THANH_TOAN' &&
+          order.ma_giao_dich_vnpay
+        "
+        type="button"
+        class="btn btn-light"
+        :disabled="busy"
+        @click="checkPayment"
+      >
+        <RefreshCw :size="15" /> ĐỐI SOÁT VNPAY
+      </button>
       <OrderDetailsPanel
         :order="order"
         :busy="busy"
