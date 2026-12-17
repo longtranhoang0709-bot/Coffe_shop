@@ -115,7 +115,7 @@ async function updateAddress(userId, addressId, fields) {
   const updatedFields = { ...fields };
   // Neu dia chi van ban thay doi ma khong gui toa do moi, xoa ghim cu de tranh giao sai.
   if (
-    ["tinh_thanh", "phuong_xa", "dia_chi_chi_tiet"].some((k) =>
+    ["tinh_thanh", "quan_huyen", "phuong_xa", "dia_chi_chi_tiet"].some((k) =>
       Object.hasOwn(fields, k),
     ) &&
     !Object.hasOwn(fields, "vi_do")

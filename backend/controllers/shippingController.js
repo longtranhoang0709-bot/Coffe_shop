@@ -37,7 +37,11 @@ function clean(body, required) {
     if (!Object.hasOwn(body, key)) continue;
     const v = body[key];
     if (["ten_khu_vuc", "tinh_thanh", "phuong_xa"].includes(key)) {
-      if (typeof v !== "string" || v.trim().length < 2 || v.trim().length > 150)
+      if (
+        typeof v !== "string" ||
+        (v.trim().length < 2 && !(key === "phuong_xa" && v.trim() === "*")) ||
+        v.trim().length > (key === "ten_khu_vuc" ? 150 : 100)
+      )
         throw fail(400, `${key} khong hop le.`);
       d[key] = v.trim();
     } else if (
@@ -104,17 +108,31 @@ async function update(req, res, next) {
   }
 }
 function mapConfig(req, res) {
-  return res.json(area.publicConfig());
+  return res.json({
+    ...area.publicConfig(),
+    geocoder_configured: geocode.configured(),
+    geocoder_provider: geocode.provider(),
+  });
 }
 async function lookupAddress(req, res, next) {
   try {
-    const results = await geocode.search(req.query.q);
+    res.set("Cache-Control", "no-store");
+    const results = await geocode.search(req.body?.q);
     return res.json({ results });
   } catch (e) {
     return handle(e, res, next);
   }
 }
+async function reverseAddress(req, res, next) {
+  try {
+    res.set("Cache-Control", "no-store");
+    return res.json(await geocode.reverse(req.body?.lat, req.body?.lng));
+  } catch (e) {
+    return handle(e, res, next);
+  }
+}
 module.exports = {
+  reverseAddress,
   publicList,
   adminList,
   create,

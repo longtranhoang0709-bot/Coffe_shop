@@ -292,53 +292,33 @@ async function deliveryFee(conn, data, calc, point) {
   if (!positiveInt(data.ma_khu_vuc))
     throw fail(400, "Don giao tan noi can ma_khu_vuc.");
   const [rows] = await conn.execute(
-    `SELECT * FROM KHU_VUC_GIAO_HANG WHERE ma_khu_vuc=? AND dang_ap_dung=1`,
-    [data.ma_khu_vuc],
+    `SELECT * FROM KHU_VUC_GIAO_HANG WHERE dang_ap_dung=1`,
   );
-  const zone = rows[0];
-  if (!zone) throw fail(409, "Khu vuc giao hang khong hoat dong.");
-  if (calc.containsDrink && !zone.cho_giao_do_uong)
-    throw fail(409, "Khu vuc nay khong giao do uong pha che. Hay tach don.");
-  if (calc.containsPacked && !zone.cho_giao_dong_goi)
-    throw fail(409, "Khu vuc nay khong giao ca phe dong goi. Hay tach don.");
-  if (!data.tinh_thanh || !data.phuong_xa)
-    throw fail(400, "Can tinh_thanh va phuong_xa khi giao hang.");
-  if (
-    deliveryArea.cityKey(zone.tinh_thanh) !==
-    deliveryArea.cityKey(data.tinh_thanh)
-  )
-    throw fail(409, "Tinh/thanh khong khop khu vuc giao hang.");
-
-  // Zone phuong_xa='*' la vung giao theo ban kinh cau hinh, KHONG phai toan TP.HCM.
-  // Luon kiem tra tren backend; frontend khong duoc tu quyet dinh phi hoac quyen giao.
-  const broadZone = String(zone.phuong_xa || "").trim() === "*";
   if (
     calc.containsDrink &&
-    point &&
-    deliveryArea.configured &&
-    !deliveryArea.coverage(point).inside
+    (!deliveryArea.configured ||
+      !point ||
+      deliveryArea.cityKey(data.tinh_thanh) !== "ho chi minh" ||
+      !deliveryArea.coverage(point).inside)
   ) {
-    throw fail(409, "Diem giao do uong nam ngoai ban kinh phuc vu cua quan.");
+    throw fail(
+      409,
+      "Đồ uống chỉ giao trong bán kính phục vụ tại TP.HCM. Chọn đúng ghim hoặc tách đơn.",
+    );
   }
-  if (broadZone) {
-    if (deliveryArea.cityKey(data.tinh_thanh) !== "ho chi minh")
-      throw fail(409, "Vung ban kinh chi ap dung noi thanh TP.HCM.");
-    if (!deliveryArea.configured)
-      throw fail(503, "Quan chua cau hinh toa do va ban kinh giao hang.");
-    if (!point)
-      throw fail(
-        400,
-        "Vui long chon diem giao tren ban do de kiem tra pham vi.",
-      );
-    if (!deliveryArea.coverage(point).inside)
-      throw fail(409, "Diem giao nam ngoai ban kinh giao hang cua quan.");
-  } else if (
-    deliveryArea.wardKey(zone.phuong_xa) !==
-    deliveryArea.wardKey(data.phuong_xa)
-  ) {
-    throw fail(409, "Phuong/xa khong khop khu vuc giao hang.");
-  }
-
+  const zone = require("../services/shippingPolicy").select(
+    rows,
+    data,
+    calc,
+    point,
+  );
+  if (!zone)
+    throw fail(409, "Địa chỉ chưa có khu vực giao phù hợp với giỏ hàng.");
+  if (Number(zone.ma_khu_vuc) !== data.ma_khu_vuc)
+    throw fail(
+      409,
+      "Khu vực hoặc phí giao đã thay đổi. Vui lòng tải lại và kiểm tra tổng tiền.",
+    );
   const coverage = point ? deliveryArea.coverage(point) : { distance_km: null };
   return {
     id: zone.ma_khu_vuc,

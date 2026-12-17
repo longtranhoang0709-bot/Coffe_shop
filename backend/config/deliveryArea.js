@@ -39,7 +39,9 @@ function cityKey(value) {
   ) {
     return "ho chi minh";
   }
-  return v;
+  return v
+    .replace(/^(tinh|thanh pho|tp)\s+/, "")
+    .replace(/\s+(province|city)$/, "");
 }
 
 function wardKey(value) {
