@@ -126,7 +126,7 @@ const routes = [
         path: "inventory",
         name: "admin-inventory",
         component: () => import("../views/admin/InventoryView.vue"),
-        meta: { title: "Tồn kho" },
+        meta: { title: "Kho" },
       },
       {
         path: "promotions",
@@ -176,7 +176,7 @@ const routes = [
         path: "inventory",
         name: "staff-inventory",
         component: () => import("../views/admin/InventoryView.vue"),
-        meta: { title: "Tồn kho" },
+        meta: { title: "Kho" },
       },
     ],
   },

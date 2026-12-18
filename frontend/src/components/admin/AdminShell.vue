@@ -32,7 +32,7 @@ const links = computed(() =>
         { path: "/admin/products", label: "Sản phẩm", icon: Coffee },
         { path: "/admin/images", label: "Hình ảnh & banner", icon: Images },
         { path: "/admin/categories", label: "Danh mục", icon: Tags },
-        { path: "/admin/inventory", label: "Tồn kho", icon: Boxes },
+        { path: "/admin/inventory", label: "Kho", icon: Boxes },
         {
           path: "/admin/promotions",
           label: "Mã giảm giá",
@@ -49,7 +49,7 @@ const links = computed(() =>
           label: "Đơn hàng cần xử lý",
           icon: ClipboardList,
         },
-        { path: "/staff/inventory", label: "Tồn kho", icon: Boxes },
+        { path: "/staff/inventory", label: "Kho", icon: Boxes },
       ],
 );
 function isActive(path) {

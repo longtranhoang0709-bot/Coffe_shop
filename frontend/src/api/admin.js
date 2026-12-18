@@ -86,3 +86,10 @@ export const updateOrderShipping = (id, body) =>
   data(api.patch(`/orders/admin/${id}/shipping`, body));
 export const cancelAdminOrder = (id) =>
   data(api.post(`/orders/admin/${id}/cancel`));
+
+const freshPath = "/inventory/fresh";
+export const freshLots = () => data(api.get(freshPath));
+export const createFreshLot = (body) => data(api.post(freshPath, body));
+export const editFreshLot = (id, body) => data(api.put(`${freshPath}/${id}`, body));
+export const cancelFreshLot = (id, phien_ban) =>
+  data(api.post(`${freshPath}/${id}/cancel`, { phien_ban }));

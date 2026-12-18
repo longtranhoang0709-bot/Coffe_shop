@@ -723,7 +723,7 @@ onMounted(async () => {
           </form>
           <p v-if="variantPack" class="admin-hint">
             Biến thể cà phê đóng gói mới có tồn kho 0. Cập nhật số lượng tại
-            trang Tồn kho. Đổi độ xay chỉ khi tồn kho thực tế tương ứng.
+            trang Kho. Đổi độ xay chỉ khi tồn kho thực tế tương ứng.
           </p>
         </section>
         <section v-if="!variantPack" class="admin-panel admin-form-panel">
