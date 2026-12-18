@@ -27,7 +27,7 @@ async function load() {
       await Promise.all([
         reports.getOverview(p),
         reports.getRevenue(p),
-        reports.getTopProducts({ ...p, limit: 10, sort: "revenue" }),
+        reports.getTopProducts({ ...p, limit: 10, sort: "quantity" }),
         reports.getCategorySales(p),
         reports.getPaymentMethods(p),
         reports.getOrderStatuses(p),
@@ -133,14 +133,14 @@ onMounted(load);
       </section>
       <div class="admin-dashboard-grid">
         <section class="admin-panel admin-form-panel">
-          <h2>Sản phẩm bán chạy</h2>
+          <h2>Sản phẩm bán chạy theo số lượng</h2>
           <div class="admin-table-wrap">
             <table class="admin-table">
               <thead>
                 <tr>
                   <th>Sản phẩm</th>
-                  <th>SL</th>
-                  <th>Doanh số</th>
+                  <th>Số lượng đã bán</th>
+                  <th>Doanh số tham khảo</th>
                 </tr>
               </thead>
               <tbody>

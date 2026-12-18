@@ -61,4 +61,24 @@ async function update(id, patch) {
     conn.release();
   }
 }
-module.exports = { list, insert, update };
+// Public catalog: only customer-facing fields, no usage counters or admin records.
+async function available() {
+  const [rows] =
+    await pool.execute(`SELECT ma_code,loai_giam,gia_tri_giam,don_toi_thieu,giam_toi_da,ngay_bat_dau,ngay_ket_thuc
+    FROM MA_GIAM_GIA WHERE dang_ap_dung=1
+    AND (gioi_han_su_dung IS NULL OR so_lan_da_dung < gioi_han_su_dung)
+    ORDER BY ngay_ket_thuc ASC, ma_code ASC`);
+  const now = Date.now();
+  return rows
+    .filter(
+      (r) =>
+        now >= new Date(r.ngay_bat_dau).getTime() &&
+        now <= new Date(r.ngay_ket_thuc).getTime() &&
+        Number(r.gia_tri_giam) > 0 &&
+        (r.loai_giam === "SO_TIEN" ||
+          (r.loai_giam === "PHAN_TRAM" && Number(r.gia_tri_giam) <= 100)) &&
+        (r.giam_toi_da == null || Number(r.giam_toi_da) > 0),
+    )
+    .map(({ ngay_bat_dau, ...r }) => r);
+}
+module.exports = { list, insert, update, available };

@@ -104,7 +104,13 @@ onMounted(load);
             <td>
               <strong>{{ z.ten_khu_vuc }}</strong
               ><small class="admin-block-subtitle"
-                >{{ z.phuong_xa }}, {{ z.tinh_thanh }}</small
+                >{{
+                  z.phuong_xa === "*"
+                    ? Number(z.cho_giao_do_uong) === 1
+                      ? "Theo bán kính"
+                      : "Toàn tỉnh (đóng gói)"
+                    : z.phuong_xa
+                }}, {{ z.tinh_thanh }}</small
               >
             </td>
             <td>{{ z.cho_giao_do_uong ? "Có" : "Không" }}</td>
@@ -149,7 +155,11 @@ onMounted(load);
               required /></label
           ><label
             >Tỉnh/thành phố<input v-model="form.tinh_thanh" required /></label
-          ><label>Phường/xã<input v-model="form.phuong_xa" required /></label
+          ><label
+            >Phường/xã (* = toàn tỉnh nếu chỉ giao đóng gói; bán kính nếu giao
+            đồ uống tại TP.HCM)<input
+              v-model="form.phuong_xa"
+              required /></label
           ><label
             >Phí giao (VND)<input
               v-model.number="form.phi_giao_hang"

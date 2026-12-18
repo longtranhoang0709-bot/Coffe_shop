@@ -101,7 +101,7 @@ function fillRevenue(rows, range, groupBy) {
   return data;
 }
 function sortValue(raw) {
-  const s = raw || "revenue";
+  const s = raw || "quantity";
   if (!["revenue", "quantity"].includes(s))
     throw bad("sort chi nhan revenue hoac quantity.");
   return s;

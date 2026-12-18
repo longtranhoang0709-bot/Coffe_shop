@@ -3,25 +3,21 @@ import { computed } from "vue";
 import { ArrowRight, Ban, CreditCard, PackageCheck } from "lucide-vue-next";
 import OrderStatusTimeline from "./OrderStatusTimeline.vue";
 import { formatVND } from "../format";
+import { cancellationBlock } from "../orderCancellation";
 
 const props = defineProps({
   order: { type: Object, required: true },
   busy: Boolean,
+  guest: Boolean,
 });
 const emit = defineEmits(["cancel", "pay"]);
 const payment = computed(
   () => props.order?.trang_thai_thanh_toan || "CHUA_THANH_TOAN",
 );
-const cancelable = computed(
-  () =>
-    props.order?.trang_thai_don === "CHO_XAC_NHAN" &&
-    payment.value !== "THANH_CONG" &&
-    !(
-      props.order?.phuong_thuc === "VNPAY" &&
-      props.order?.ma_giao_dich_vnpay &&
-      payment.value === "CHUA_THANH_TOAN"
-    ),
+const cancelReason = computed(() =>
+  cancellationBlock(props.order, props.guest),
 );
+const cancelable = computed(() => !cancelReason.value);
 const payable = computed(
   () =>
     props.order?.phuong_thuc === "VNPAY" &&
@@ -197,6 +193,15 @@ const dateLabel = (s) => {
       >
         <Ban :size="16" /> HỦY ĐƠN
       </button>
+      <p
+        v-if="
+          cancelReason &&
+          !['DA_HUY', 'HOAN_THANH'].includes(order.trang_thai_don)
+        "
+        class="cs34-muted"
+      >
+        {{ cancelReason }}
+      </p>
       <p
         v-if="order.phuong_thuc === 'VNPAY' && payment === 'THAT_BAI'"
         class="cs34-muted"

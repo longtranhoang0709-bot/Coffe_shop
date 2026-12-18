@@ -576,7 +576,7 @@ async function customerOrders(userId, page, limit) {
   );
   const [rows] = await pool.execute(
     `SELECT d.ma_don_hang,d.ma_don,d.hinh_thuc_nhan,d.tong_tien,d.trang_thai_don,
-            d.ngay_dat,d.ngay_hoan_thanh,t.phuong_thuc,t.trang_thai_thanh_toan
+            d.ngay_dat,d.ngay_hoan_thanh,t.phuong_thuc,t.trang_thai_thanh_toan,t.ma_giao_dich_vnpay
      FROM DON_HANG d LEFT JOIN THANH_TOAN t ON t.ma_don_hang=d.ma_don_hang
      WHERE d.ma_nguoi_dung=? ORDER BY d.ngay_dat DESC,d.ma_don_hang DESC LIMIT ? OFFSET ?`,
     [userId, limit, offset],
@@ -643,8 +643,8 @@ async function cancelOrder(id, actor) {
     if (![S.PENDING, S.CONFIRMED].includes(order.trang_thai_don)) {
       throw fail(409, "Chi huy duoc don CHO_XAC_NHAN hoac DA_XAC_NHAN.");
     }
-    if (actor.kind !== "staff" && order.trang_thai_don !== S.PENDING)
-      throw fail(409, "Khach chi huy duoc khi cho xac nhan.");
+    if (actor.kind === "guest" && order.trang_thai_don !== S.PENDING)
+      throw fail(409, "Khach vang lai chi huy duoc khi cho xac nhan.");
     const [p] = await conn.execute(
       "SELECT phuong_thuc,trang_thai_thanh_toan,ma_giao_dich_vnpay FROM THANH_TOAN WHERE ma_don_hang=? FOR UPDATE",
       [id],

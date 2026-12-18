@@ -2,7 +2,8 @@
 import { computed, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { ArrowRight, Clock3, Package, Search } from "lucide-vue-next";
-import { listMyOrders } from "../api/order";
+import { listMyOrders, cancelMyOrder } from "../api/order";
+import { cancellationBlock } from "../orderCancellation";
 import { errorText } from "../api/axios";
 import { formatVND } from "../format";
 
@@ -11,13 +12,17 @@ const page = ref(1);
 const total = ref(0);
 const loading = ref(false);
 const error = ref("");
+const notice = ref("");
+const cancelling = ref(null);
 const selected = ref("TAT_CA");
 const limit = 10;
 const maxPage = computed(() => Math.max(1, Math.ceil(total.value / limit)));
 const states = [
   ["TAT_CA", "Tất cả"],
   ["CHO_XAC_NHAN", "Chờ xác nhận"],
+  ["DA_XAC_NHAN", "Đã xác nhận"],
   ["DANG_CHUAN_BI", "Đang chuẩn bị"],
+  ["CHO_NHAN", "Chờ nhận"],
   ["DANG_GIAO", "Đang giao"],
   ["HOAN_THANH", "Hoàn thành"],
   ["DA_HUY", "Đã hủy"],
@@ -65,6 +70,26 @@ function changePage(next) {
     load();
   }
 }
+async function cancel(order) {
+  if (
+    cancelling.value !== null ||
+    cancellationBlock(order) ||
+    !window.confirm(`Bạn muốn hủy đơn ${order.ma_don}?`)
+  )
+    return;
+  cancelling.value = order.ma_don_hang;
+  error.value = "";
+  notice.value = "";
+  try {
+    await cancelMyOrder(order.ma_don_hang);
+    await load();
+    notice.value = "Đơn hàng đã được hủy.";
+  } catch (e) {
+    error.value = errorText(e);
+  } finally {
+    cancelling.value = null;
+  }
+}
 onMounted(load);
 </script>
 <template>
@@ -93,6 +118,9 @@ onMounted(load);
     <p v-if="selected !== 'TAT_CA'" class="cs34-muted">
       Bộ lọc áp dụng cho các đơn đang hiển thị trên trang {{ page }}.
     </p>
+    <div v-if="notice" class="notice notice-success" role="status">
+      {{ notice }}
+    </div>
     <div v-if="error" class="notice notice-error" role="alert">
       {{ error }} <button class="cs34-inline-btn" @click="load">Thử lại</button>
     </div>
@@ -135,6 +163,16 @@ onMounted(load);
             >{{
               orderNames[order.trang_thai_don] || order.trang_thai_don
             }}</span
+          ><button
+            v-if="!cancellationBlock(order)"
+            type="button"
+            class="btn btn-light"
+            :disabled="cancelling !== null"
+            @click="cancel(order)"
+          >
+            {{
+              cancelling === order.ma_don_hang ? "ĐANG HỦY..." : "HỦY ĐƠN"
+            }}</button
           ><RouterLink
             class="btn btn-light"
             :to="{ name: 'order-detail', params: { id: order.ma_don_hang } }"

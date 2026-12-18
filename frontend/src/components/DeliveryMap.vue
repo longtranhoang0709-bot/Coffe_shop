@@ -13,8 +13,9 @@ const props = defineProps({
   config: { type: Object, default: () => ({}) },
   modelValue: { type: Object, default: null },
   restrictRadius: { type: Boolean, default: true },
+  disabled: { type: Boolean, default: false },
 });
-const emit = defineEmits(["update:modelValue"]);
+const emit = defineEmits(["update:modelValue", "device-location"]);
 const el = ref(null);
 let map = null;
 let shopMarker = null;
@@ -101,13 +102,15 @@ function draw() {
           dashArray: "5 7",
         },
       ).addTo(map);
-      map.fitBounds(
-        L.latLngBounds([
-          [shop.value.lat, shop.value.lng],
-          [p.lat, p.lng],
-        ]).pad(0.35),
-        { maxZoom: 14 },
-      );
+      if (props.restrictRadius)
+        map.fitBounds(
+          L.latLngBounds([
+            [shop.value.lat, shop.value.lng],
+            [p.lat, p.lng],
+          ]).pad(0.35),
+          { maxZoom: 14 },
+        );
+      else map.setView([p.lat, p.lng], 14);
     } else map.setView([p.lat, p.lng], 14);
   } else if (shop.value) {
     map.setView([shop.value.lat, shop.value.lng], 12);
@@ -115,29 +118,44 @@ function draw() {
 }
 
 function onMapClick(e) {
+  if (props.disabled) return;
   emit("update:modelValue", {
     lat: Number(e.latlng.lat.toFixed(7)),
     lng: Number(e.latlng.lng.toFixed(7)),
   });
 }
 
+const locating = ref(false);
 function useDeviceLocation() {
+  if (props.disabled || locating.value) return;
+  if (
+    !window.confirm(
+      `Dùng vị trí thiết bị để tra địa chỉ giao hàng qua dịch vụ định vị được quán cấu hình (${props.config?.geocoder_provider || "chưa cấu hình"})? Bạn có thể nhập thủ công nếu không muốn chia sẻ.`,
+    )
+  )
+    return;
   if (!navigator.geolocation) {
     window.alert(
       "Trình duyệt không hỗ trợ xác định vị trí. Hãy chọn điểm trên bản đồ.",
     );
     return;
   }
+  locating.value = true;
   navigator.geolocation.getCurrentPosition(
-    (pos) =>
-      emit("update:modelValue", {
-        lat: Number(pos.coords.latitude.toFixed(7)),
-        lng: Number(pos.coords.longitude.toFixed(7)),
-      }),
-    () =>
+    (pos) => {
+      locating.value = false;
+      if (map && !props.disabled)
+        emit("device-location", {
+          lat: Number(pos.coords.latitude.toFixed(7)),
+          lng: Number(pos.coords.longitude.toFixed(7)),
+        });
+    },
+    () => {
+      locating.value = false;
       window.alert(
         "Không lấy được vị trí thiết bị. Bạn có thể chạm vào bản đồ để chọn thủ công.",
-      ),
+      );
+    },
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
   );
 }
@@ -186,9 +204,10 @@ defineExpose({ useDeviceLocation });
       <button
         class="btn btn-light cs-map-location"
         type="button"
+        :disabled="disabled || locating"
         @click="useDeviceLocation"
       >
-        Vị trí của tôi
+        {{ locating ? "Đang định vị..." : "Vị trí của tôi" }}
       </button>
     </div>
     <div

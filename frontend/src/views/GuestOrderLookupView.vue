@@ -168,6 +168,7 @@ async function pay() {
         <RefreshCw :size="15" /> ĐỐI SOÁT VNPAY
       </button>
       <OrderDetailsPanel
+        guest
         :order="order"
         :busy="busy"
         @cancel="cancel"

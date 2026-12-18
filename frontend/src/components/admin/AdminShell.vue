@@ -49,6 +49,7 @@ const links = computed(() =>
           label: "Đơn hàng cần xử lý",
           icon: ClipboardList,
         },
+        { path: "/staff/inventory", label: "Tồn kho", icon: Boxes },
       ],
 );
 function isActive(path) {

@@ -172,6 +172,12 @@ const routes = [
         component: () => import("../views/admin/OrdersView.vue"),
         meta: { title: "Xử lý đơn hàng" },
       },
+      {
+        path: "inventory",
+        name: "staff-inventory",
+        component: () => import("../views/admin/InventoryView.vue"),
+        meta: { title: "Tồn kho" },
+      },
     ],
   },
   {

@@ -14,6 +14,7 @@ import {
   removeAddress,
 } from "../api/user";
 import { errorText } from "../api/axios";
+import AddressSelect from "../components/AddressSelect.vue";
 const auth = useAuthStore(),
   cart = useCartStore(),
   router = useRouter();
@@ -308,23 +309,14 @@ function logout() {
                   class="input"
                 />
               </div>
-              <div class="field">
-                <label>Tỉnh / thành phố</label
-                ><input
-                  v-model="addressForm.tinh_thanh"
-                  required
-                  class="input"
-                  placeholder="TP. Hồ Chí Minh"
-                />
-              </div>
-              <div class="field">
-                <label>Phường / xã</label
-                ><input
-                  v-model="addressForm.phuong_xa"
-                  required
-                  class="input"
-                />
-              </div>
+              <AddressSelect
+                id-prefix="profile"
+                v-model:city="addressForm.tinh_thanh"
+                v-model:ward="addressForm.phuong_xa"
+                :disabled="saving"
+                @update:city="addressForm.quan_huyen = ''"
+                @update:ward="addressForm.quan_huyen = ''"
+              />
               <div class="field" style="grid-column: 1/-1">
                 <label>Địa chỉ chi tiết</label
                 ><input

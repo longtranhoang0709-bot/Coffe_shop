@@ -9,7 +9,8 @@ import {
   Minus,
   Plus,
 } from "lucide-vue-next";
-import { getProduct, productImage } from "../api/products";
+import { getProduct } from "../api/products";
+import ProductGallery from "../components/ProductGallery.vue";
 import { formatVND, productTypeLabel } from "../format";
 import { errorText } from "../api/axios";
 import { useCartStore } from "../stores/cart";
@@ -86,12 +87,6 @@ const soldOut = computed(
   () =>
     product.value?.loai_san_pham === "DONG_GOI" &&
     Number(stock.value ?? 0) < quantity.value,
-);
-const image = computed(() =>
-  productImage(
-    product.value?.hinh_anh?.[0]?.duong_dan_anh,
-    product.value?.loai_san_pham,
-  ),
 );
 async function load() {
   loading.value = true;
@@ -175,15 +170,12 @@ watch(() => route.params.id, load);
       {{ error }}
     </div>
     <div v-else-if="product" class="product-detail">
-      <div class="detail-image">
-        <img
-          :src="image"
-          :alt="product.ten_san_pham"
-          @error="
-            (e) => (e.target.src = productImage(null, product.loai_san_pham))
-          "
-        />
-      </div>
+      <ProductGallery
+        :images="product.hinh_anh || []"
+        :product-type="product.loai_san_pham"
+        :name="product.ten_san_pham"
+        :product-id="product.ma_san_pham"
+      />
       <div class="detail-info">
         <span class="eyebrow"
           >{{ productTypeLabel(product.loai_san_pham) }} / COFFESHOP</span

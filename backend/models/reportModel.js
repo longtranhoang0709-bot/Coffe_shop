@@ -48,7 +48,7 @@ async function revenue({ from, toExclusive, groupBy }) {
 }
 
 async function topProducts({ from, toExclusive, limit, sort }) {
-  const orderBy = sort === "quantity" ? "so_luong_ban" : "doanh_so_truoc_giam";
+  const orderBy = sort === "revenue" ? "doanh_so_truoc_giam" : "so_luong_ban";
   const [rows] = await pool.execute(
     `SELECT p.ma_san_pham, p.ten_san_pham, p.loai_san_pham,
         SUM(ct.so_luong) AS so_luong_ban,

@@ -121,4 +121,12 @@ async function patch(req, res, next) {
     return send(e, res, next);
   }
 }
-module.exports = { list, create, patch };
+async function available(req, res, next) {
+  try {
+    res.set("Cache-Control", "no-store");
+    return res.json(await m.available());
+  } catch (e) {
+    return send(e, res, next);
+  }
+}
+module.exports = { list, create, patch, available };
